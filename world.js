@@ -75,10 +75,10 @@ for (let i = 0; i < 9000 && trees.length < 2300; i++) {
   const q = R(), spr = cedar ? ['cedar_a', 'cedar_b', 'cedar_c'][Math.floor(R() * 3)] : (q < 0.5 ? 'tree_oak' : q < 0.72 ? 'tree_maple' : q < 0.92 ? 'tree_ginkgo' : 'tree_bare');
   trees.push({ x, y, trunk: cedar ? 0.3 : 0.4, los: 0.45, crown: cedar ? 2.2 + R() * 0.8 : 2.6 + R() * 1.8, cedar, hue: R(), spr, rot: R() * Math.PI * 2 });
 }
-for (let i = 0; i < 3000 && bushes.length < 520; i++) {
+for (let i = 0; i < 4500 && bushes.length < 760; i++) {
   const x = R() * W.w, y = R() * W.h, t = terrain(x, y);
-  if (!free(x, y, 2) || t === 'cedar' || t === 'meadow') continue;
-  if (R() > (t === 'grass' ? 0.25 : 0.6)) continue;
+  if (!free(x, y, 2) || t === 'meadow') continue;
+  if (R() > (t === 'grass' ? 0.25 : t === 'cedar' ? 0.5 : 0.6)) continue; // 杉林にも下草
   bushes.push({ x, y, r: 1.1 + R() * 1.3, spr: 'bush_' + 'abcd'[Math.floor(R() * 4)], rot: R() * Math.PI * 2 });
 }
 for (const [cx, cy, cr] of BAMBOO_GROVES) for (let i = 0; i < cr * cr * 0.9; i++) {
@@ -108,7 +108,9 @@ for (const [hx, hy] of HOMES.deer) for (let i = 0; i < 4; i++) { const a = R() *
 const CELL = 10, GW = Math.ceil(W.w / CELL), GH = Math.ceil(W.h / CELL);
 // 円の配列 {x,y,r,low}  low=true はススキ（伏せている時だけ視線を切る）
 const occ = [];
-for (const t of trees) occ.push({ x: t.x, y: t.y, r: t.los, low: false, k: 'tree' });
+// 木が何本も重なって立っている所は視線を切る（6m以内にほかの木が2本以上）。1本だけの幹は切らない
+for (const t of trees) { let n = 0; for (const o of trees) if (o !== t && Math.abs(o.x - t.x) < 6 && Math.abs(o.y - t.y) < 6 && Math.hypot(o.x - t.x, o.y - t.y) < 6) n++; t.dense = n >= 2; }
+for (const t of trees) occ.push({ x: t.x, y: t.y, r: t.dense ? 1.0 : t.los, low: false, k: t.dense ? 'grove' : 'tree' });
 for (const b of bushes) occ.push({ x: b.x, y: b.y, r: b.r * 0.9, low: false, k: 'bush' });
 for (const b of bamboo) occ.push({ x: b.x, y: b.y, r: b.r, low: false, k: 'bamboo' });
 for (const r of rocks) occ.push({ x: r.x, y: r.y, r: r.r, low: false, k: 'rock' });
@@ -141,7 +143,7 @@ function solidAt(x, y) {
   if (x < 1 || y < 1 || x > W.w - 1 || y > W.h - 1) return true;
   for (const p of PROPS) if (p.solid && Math.abs(x - p.x) < p.w / 2 && Math.abs(y - p.y) < p.h / 2) return true;
   occNear(x, y, 3, _tmp);
-  for (const o of _tmp) { if (o.k === 'rock' && Math.hypot(x - o.x, y - o.y) < o.r) return true; if (o.k === 'tree' && Math.hypot(x - o.x, y - o.y) < 0.45) return true; if (o.k === 'log' && Math.hypot(x - o.x, y - o.y) < o.r) return true; }
+  for (const o of _tmp) { if (o.k === 'rock' && Math.hypot(x - o.x, y - o.y) < o.r) return true; if ((o.k === 'tree' || o.k === 'grove') && Math.hypot(x - o.x, y - o.y) < 0.45) return true; if (o.k === 'log' && Math.hypot(x - o.x, y - o.y) < o.r) return true; }
   return false;
 }
 function inBamboo(x, y) { return BAMBOO_GROVES.some(([cx, cy, r]) => Math.hypot(x - cx, (y - cy) / 0.85) < r); }
