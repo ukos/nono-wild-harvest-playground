@@ -73,7 +73,7 @@ for (let i = 0; i < 9000 && trees.length < 2300; i++) {
   if (trees.some(o => Math.abs(o.x - x) < 3.2 && Math.abs(o.y - y) < 3.2)) continue;
   const cedar = t === 'cedar';
   const q = R(), spr = cedar ? ['cedar_a', 'cedar_b', 'cedar_c'][Math.floor(R() * 3)] : (q < 0.5 ? 'tree_oak' : q < 0.72 ? 'tree_maple' : q < 0.92 ? 'tree_ginkgo' : 'tree_bare');
-  trees.push({ x, y, trunk: cedar ? 0.3 : 0.4, los: cedar ? 0.75 : 0.95, crown: cedar ? 2.2 + R() * 0.8 : 2.6 + R() * 1.8, cedar, hue: R(), spr, rot: R() * Math.PI * 2 });
+  trees.push({ x, y, trunk: cedar ? 0.3 : 0.4, los: 0.45, crown: cedar ? 2.2 + R() * 0.8 : 2.6 + R() * 1.8, cedar, hue: R(), spr, rot: R() * Math.PI * 2 });
 }
 for (let i = 0; i < 3000 && bushes.length < 520; i++) {
   const x = R() * W.w, y = R() * W.h, t = terrain(x, y);

@@ -39,19 +39,51 @@ function buildTerrain() {
 const CH = 40;
 // 地形ごとの塗り範囲（区画ごとの Path2D、単位メートル）。絵を取っておく描画領域は作らない（iPhone の記憶上限対策）
 const TPATH = [];
+// 縁は格子の階段にせず、ならした値の等高線（マーチングスクエア）でなめらかにつなぐ
 function buildPaths() {
-  const NI = Math.ceil(W.w / CH), NJ = Math.ceil(W.h / CH);
+  const NI = Math.ceil(W.w / CH), NJ = Math.ceil(W.h / CH), RB = 2, TH = 0.42;
+  const fields = {};
+  for (const t of TORDER) {
+    if (t === 'leaf') continue; const id = TID[t];
+    // 箱ぼかし（半径 RB マス）を累積和で
+    const I = new Float32Array((GWd + 1) * (GHt + 1));
+    for (let j = 0; j < GHt; j++) { let row = 0; for (let i = 0; i < GWd; i++) { row += tgrid[j * GWd + i] === id ? 1 : 0; I[(j + 1) * (GWd + 1) + i + 1] = I[j * (GWd + 1) + i + 1] + row; } }
+    const F = new Float32Array(GWd * GHt); let any = false;
+    for (let j = 0; j < GHt; j++) for (let i = 0; i < GWd; i++) {
+      const x0 = Math.max(0, i - RB), x1 = Math.min(GWd, i + RB + 1), y0 = Math.max(0, j - RB), y1 = Math.min(GHt, j + RB + 1);
+      const v = (I[y1 * (GWd + 1) + x1] - I[y0 * (GWd + 1) + x1] - I[y1 * (GWd + 1) + x0] + I[y0 * (GWd + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+      F[j * GWd + i] = v; if (v > TH) any = true;
+    }
+    if (any) fields[t] = F;
+  }
+  const val = (F, i, j) => F[Math.min(GHt - 1, Math.max(0, j)) * GWd + Math.min(GWd - 1, Math.max(0, i))];
+  const px = i => Math.min(W.w, Math.max(0, (i + 0.5) / TG)), py = j => Math.min(W.h, Math.max(0, (j + 0.5) / TG));
   for (let cj = 0; cj < NJ; cj++) for (let ci = 0; ci < NI; ci++) {
     const o = { ci, cj, p: {} };
-    for (const t of TORDER) {
-      if (t === 'leaf') continue; const id = TID[t]; let path = null;
-      for (let j = cj * CH * TG; j < Math.min(GHt, (cj + 1) * CH * TG); j++) {
-        let run = -1;
-        for (let i = ci * CH * TG; i <= Math.min(GWd, (ci + 1) * CH * TG); i++) {
-          const on = i < Math.min(GWd, (ci + 1) * CH * TG) && tgrid[j * GWd + i] === id;
-          if (on && run < 0) run = i;
-          if (!on && run >= 0) { if (!path) path = new Path2D(); path.rect(run / TG - 0.01, j / TG - 0.01, (i - run) / TG + 0.02, 1 / TG + 0.02); run = -1; }
+    const i0 = ci * CH * TG - 2, i1 = Math.min(GWd, (ci + 1) * CH * TG + 2), j0 = cj * CH * TG - 2, j1 = Math.min(GHt, (cj + 1) * CH * TG + 2); // 隣の区画と1m重ねて、境目に細い線が出ないようにする
+    for (const t in fields) {
+      const F = fields[t]; let path = null;
+      for (let j = j0; j < j1; j++) {
+        let run = null;
+        const flush = iEnd => { if (run !== null) { (path || (path = new Path2D())).rect(px(run), py(j), px(iEnd) - px(run), py(j + 1) - py(j)); run = null; } };
+        for (let i = i0; i < i1; i++) {
+          const a = val(F, i, j), b = val(F, i + 1, j), c = val(F, i + 1, j + 1), d = val(F, i, j + 1);
+          const ia = a > TH, ib = b > TH, ic = c > TH, id2 = d > TH;
+          if (ia && ib && ic && id2) { if (run === null) run = i; continue; }
+          flush(i);
+          if (!ia && !ib && !ic && !id2) continue;
+          const X0 = px(i), X1 = px(i + 1), Y0 = py(j), Y1 = py(j + 1), pts = [];
+          const lerp = (u, v) => (TH - u) / (v - u);
+          // 時計回りに角と辺の交点をたどる
+          const C = [[X0, Y0, a, ia], [X1, Y0, b, ib], [X1, Y1, c, ic], [X0, Y1, d, id2]];
+          for (let k = 0; k < 4; k++) {
+            const [x, y, v, inn] = C[k], [x2, y2, v2, inn2] = C[(k + 1) % 4];
+            if (inn) pts.push([x, y]);
+            if (inn !== inn2) { const f = lerp(v, v2); pts.push([x + (x2 - x) * f, y + (y2 - y) * f]); }
+          }
+          if (pts.length >= 3) { path = path || new Path2D(); path.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < pts.length; k++) path.lineTo(pts[k][0], pts[k][1]); path.closePath(); }
         }
+        flush(i1);
       }
       if (path) o.p[t] = path;
     }
@@ -77,7 +109,7 @@ function drawGround(c, vx0, vy0, vx1, vy1, z) {
   tileArea(c, 'leaf', ax0, ay0, ax1, ay1);
   for (const o of TPATH) {
     const bx0 = o.ci * CH, by0 = o.cj * CH; if (bx0 > ax1 || bx0 + CH < ax0 || by0 > ay1 || by0 + CH < ay0) continue;
-    for (const t in o.p) { c.save(); c.clip(o.p[t]); tileArea(c, t, Math.max(ax0, bx0), Math.max(ay0, by0), Math.min(ax1, bx0 + CH), Math.min(ay1, by0 + CH)); c.restore(); }
+    for (const t in o.p) { c.save(); c.clip(o.p[t]); tileArea(c, t, Math.max(ax0, bx0 - 1), Math.max(ay0, by0 - 1), Math.min(ax1, bx0 + CH + 1), Math.min(ay1, by0 + CH + 1)); c.restore(); }
   }
   c.drawImage(shadeCan, 0, 0, W.w, W.h);
 }
@@ -183,7 +215,9 @@ function startDay() {
 // ---------- 画面 ----------
 let VW = 0, VH = 0, DPR = 1, UZ = 1;
 function baseZoom() { return Math.min(VW / 28, VH / 60); }
-function resize() { DPR = Math.min(2, devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; cv.width = fog.width = Math.round(VW * DPR); cv.height = fog.height = Math.round(VH * DPR); }
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR); fog.width = Math.round(VW * DPR / FOG.q); fog.height = Math.round(VH * DPR / FOG.q); }
+// 死角の見せ方（a=濃さ、q=縮めて描いて引き伸ばす倍率＝縁のぼけ、over=樹冠を死角の上に描く）
+const FOG = { a: 0.45, q: 6, over: true };
 addEventListener('resize', () => { resize(); if (S) snapCam(); });
 function camGoal() {
   const h = S.h;
@@ -611,11 +645,15 @@ function draw() {
   // 竹と樹冠（猟師や見えている獣の真上は透ける）
   const seen = S.animals.filter(a => !a.fly && isVisible(a.x, a.y));
   const under = (x, y, r) => Math.hypot(x - S.h.x, y - S.h.y) < r + 0.8 || seen.some(a => Math.hypot(x - a.x, y - a.y) < r + 0.5);
-  for (const b of WD.bamboo) if (inV(b.x, b.y, b.r * 1.6)) { c.globalAlpha = under(b.x, b.y, b.r) ? 0.3 : 0.95; spr(c, b.spr, b.x, b.y, b.r * 2.6, b.rot); }
-  for (const t of WD.trees) if (inV(t.x, t.y, t.crown * 1.2)) { c.globalAlpha = under(t.x, t.y, t.crown) ? 0.25 : 0.92; spr(c, t.spr, t.x, t.y, t.crown * 2.3, t.rot); }
-  c.globalAlpha = 1;
+  const canopy = () => {
+    for (const b of WD.bamboo) if (inV(b.x, b.y, b.r * 1.6)) { c.globalAlpha = under(b.x, b.y, b.r) ? 0.3 : 0.95; spr(c, b.spr, b.x, b.y, b.r * 2.6, b.rot); }
+    for (const t of WD.trees) if (inV(t.x, t.y, t.crown * 1.2)) { c.globalAlpha = under(t.x, t.y, t.crown) ? 0.25 : 0.92; spr(c, t.spr, t.x, t.y, t.crown * 2.3, t.rot); }
+    c.globalAlpha = 1;
+  };
+  if (!FOG.over) canopy();
   drawFog(ox, oy, z);
   c.setTransform(DPR * z, 0, 0, DPR * z, DPR * ox, DPR * oy);
+  if (FOG.over) canopy();
   for (const p of S.scent) { const k = 1 - p.age / 100; c.fillStyle = `rgba(255,248,225,${0.26 * k})`; c.beginPath(); c.arc(p.x, p.y, 0.5 + p.age * 0.045, 0, TAU); c.fill(); }
   for (const r of S.rings) { const k = r.t / (r.k === 'shot' ? 1.4 : 0.8); c.strokeStyle = r.k === 'shot' ? `rgba(255,205,120,${0.8 * (1 - k)})` : `rgba(150,210,255,${0.6 * (1 - k)})`; c.lineWidth = (r.k === 'shot' ? 3 : 1.6) / z; c.beginPath(); c.arc(r.x, r.y, r.R * Math.min(1, k * 1.4), 0, TAU); c.stroke(); }
   for (const r of S.ripples) {
@@ -653,15 +691,15 @@ function drawEdges(c, z) {
 function drawFog(ox, oy, z) {
   const f = fx, N = S.rayN, h = S.h;
   f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, fog.width, fog.height);
-  f.fillStyle = 'rgba(8,11,7,.64)'; f.fillRect(0, 0, fog.width, fog.height);
-  f.setTransform(DPR * z, 0, 0, DPR * z, DPR * ox, DPR * oy);
+  f.fillStyle = `rgba(8,11,7,${FOG.a})`; f.fillRect(0, 0, fog.width, fog.height);
+  const q = FOG.q; f.setTransform(DPR * z / q, 0, 0, DPR * z / q, DPR * ox / q, DPR * oy / q);
   f.globalCompositeOperation = 'destination-out';
   const R = S.bino ? 200 : sightRange();
   const g = f.createRadialGradient(h.x, h.y, 0, h.x, h.y, R); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.72, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
   f.fillStyle = S.bino ? '#000' : g; f.beginPath();
   for (let i = 0; i < N; i++) { const a = i / N * TAU, r = S.rays[i]; const x = h.x + Math.cos(a) * r, y = h.y + Math.sin(a) * r; i ? f.lineTo(x, y) : f.moveTo(x, y); }
   f.closePath(); f.fill(); f.globalCompositeOperation = 'source-over';
-  cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(fog, 0, 0);
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.imageSmoothingEnabled = true; cx.drawImage(fog, 0, 0, cv.width, cv.height);
 }
 function mark(c, x, y, lv, z) {
   const txt = lv === 1 ? '?' : lv === 2 ? '!' : '!!', col = lv === 1 ? '#f2d16b' : lv === 2 ? '#f09a4a' : '#e2533b', r = 11 / z;
@@ -913,6 +951,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize();
-window.__WH = { kill: a => kill(a), wound: a => wound(a), get S() { return S; }, get G() { return G; }, newGame, sleep, enterBase, startDay, save, loadSave, update, draw, fire, tap, castRays, isVisible, toWorld, SP, downAt, upAt, get ready() { return isReady; } };
+window.__WH = { FOG, resize, kill: a => kill(a), wound: a => wound(a), get S() { return S; }, get G() { return G; }, newGame, sleep, enterBase, startDay, save, loadSave, update, draw, fire, tap, castRays, isVisible, toWorld, SP, downAt, upAt, get ready() { return isReady; } };
 requestAnimationFrame(frame);
 })();
