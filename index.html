@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>猟 ― WILD HARVEST</title>
+<meta name="claude:search" content="縦長スマホ向け狩猟ゲームの里山の縦切り。真上から見た400m×600mの山を猟師が歩き、木や竹藪で遮られた先は影になって見えない。見えない獣は音の波紋で気配だけ分かり、匂いは風下へ粒になって流れる。双眼鏡、伏せ、足跡読み、構えて撃つ。ステルス、ハンティングRPG。">
+<style>
+  html,body{margin:0;height:100%;background:#0d110b;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:#f4ecd8}
+  canvas{display:block;width:100vw;height:100vh;height:100dvh}
+  #hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 14px;display:flex;align-items:flex-start;gap:10px;background:linear-gradient(#000a,#0000);pointer-events:none}
+  #clock{font-size:15px;font-weight:600;text-shadow:0 1px 2px #000}
+  #place{font-size:12px;color:#d8ccb0;margin-top:3px}
+  #hp{width:96px;height:5px;border-radius:3px;background:#0008;overflow:hidden;margin-top:6px}#hp i{display:block;height:100%;width:100%;background:#d9a441}
+  #wind{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;text-shadow:0 1px 2px #000}
+  #windArrow{width:34px;height:34px;border-radius:50%;background:#0007;display:grid;place-items:center;border:1.5px solid #f4ecd880}
+  #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 74px);transform:translateX(-50%);background:#161510e6;border:1px solid #f4ecd84d;border-radius:14px;padding:8px 14px;font-size:14px;line-height:1.55;max-width:88vw;width:max-content;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+  #toast.on{opacity:1}
+  #bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:10px;justify-content:center;background:linear-gradient(#0000,#000b)}
+  .btn{appearance:none;border:1.5px solid #f4ecd8a0;background:#25241ce6;color:#f4ecd8;font:600 15px/1 inherit;font-family:inherit;border-radius:24px;min-width:92px;height:48px;padding:0 16px;box-shadow:0 2px 8px #0008}
+  .btn.on{background:#d9a441;color:#1b1a14;border-color:#d9a441}
+  .ov{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#000c;padding:20px}
+  .ov .in{max-width:460px;width:100%;background:#1c1a14;border:1px solid #f4ecd84d;border-radius:18px;padding:20px 20px 18px;box-shadow:0 10px 40px #000}
+  .ov h1,.ov h2{font-size:19px;margin:0 0 6px}.ov .sub{font-size:12px;color:#bfb49a;margin-bottom:10px}
+  .ov ul{padding-left:18px;margin:0 0 14px;font-size:14px;line-height:1.65}.ov p{font-size:14px;line-height:1.65;margin:0 0 14px}
+  .row{display:flex;justify-content:center;gap:10px}
+  #card{display:none}#card.on{display:flex}
+  #cardImg{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin-bottom:12px;display:block}
+  .fine{color:#bfb49a;font-size:12px}
+  #dbg{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom) + 222px);font-size:12px;color:#f4ecd8;background:#0009;border-radius:10px;padding:4px 8px;opacity:.35;transition:opacity .4s;pointer-events:none}
+  #loading{margin:0 0 14px}#loadTrack{height:6px;border-radius:3px;background:#0008;overflow:hidden}#loadBar{height:100%;width:0;background:#d9a441;transition:width .2s}#loadTxt{font-size:12px;color:#bfb49a;margin-top:6px}
+  .btn:disabled{opacity:.45}
+  #help{display:none;z-index:65}#card{z-index:80}
+  #purse{font-size:12px;color:#e8dcc0;margin-top:5px;text-shadow:0 1px 2px #000}
+  #bar .btn{min-width:74px;padding:0 10px;font-size:14px}
+  #bHut{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 228px);display:none;z-index:20}#bHut.show{display:block}
+  #title{display:none;z-index:60}#title.on{display:flex}
+  .tin{text-align:center}.logo{width:100%;max-width:320px;border-radius:14px;display:block;margin:0 auto 14px}
+  .col{display:flex;flex-direction:column;gap:10px;align-items:center;margin:6px 0 10px}.col .btn{min-width:220px}
+  #base{display:none;z-index:55;align-items:stretch;padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px)}#base.on{display:flex}
+  .bin{display:flex;flex-direction:column;max-height:100%;padding:12px 12px 10px}
+  .bimg{width:100%;aspect-ratio:16/7;object-fit:cover;border-radius:12px;margin-bottom:8px}
+  .bin h2{font-size:18px;margin:0}
+  #tabs{display:flex;gap:6px;margin:8px 0;overflow-x:auto}#tabs button{flex:1;min-width:0;height:40px;border-radius:20px;border:1.5px solid #f4ecd866;background:#25241c;color:#f4ecd8;font:600 14px inherit;font-family:inherit}#tabs button.on{background:#d9a441;color:#1b1a14;border-color:#d9a441}
+  #baseBody{overflow-y:auto;flex:1;min-height:120px;font-size:14px;line-height:1.6}
+  .note{background:#d9a44122;border-left:3px solid #d9a441;padding:6px 10px;border-radius:0;margin:6px 0}
+  .meat{color:#e8dcc0;margin:6px 0}
+  .dish{display:flex;gap:10px;align-items:center;margin:8px 0;background:#ffffff0d;border-radius:12px;padding:8px}.dish img{width:96px;height:72px;object-fit:cover;border-radius:8px;flex:none}.dish>div{flex:1;display:flex;flex-direction:column;gap:2px}.dish span,.row2 span,.dex span{font-size:12px;color:#cfc4a8;display:block}.dish .btn{align-self:flex-end;height:38px;min-width:76px}
+  .row2{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 2px;border-bottom:1px solid #ffffff14}.row2 .btn{height:40px;min-width:76px;flex:none}
+  .nb{background:#efe6cf url(assets/notebook.jpg) center/cover;color:#3a3226;border-radius:10px;padding:10px 14px}.nb h4{margin:10px 0 2px;font-size:14px}.nb ul{margin:0;padding-left:18px;font-size:13px}
+  .dex{display:flex;gap:10px;align-items:center;margin:8px 0}.dex img{width:64px;height:64px;object-fit:contain;background:#ffffff10;border-radius:10px;flex:none}.dex.dim{opacity:.6}.dex .q{width:64px;height:64px;border-radius:10px;background:#ffffff10;display:grid;place-items:center;font-size:26px;flex:none}
+  .wide{width:100%;margin:8px 0}
+  body.menu #hud,body.menu #bar,body.menu #stick,body.menu #bMap,body.menu #dbg,body.menu #bHut{visibility:hidden}
+  #stick{position:fixed;left:22px;bottom:calc(env(safe-area-inset-bottom) + 82px);width:128px;height:128px;border-radius:50%;background:#16150fa6;border:2px solid #f4ecd866;touch-action:none;box-shadow:0 2px 10px #0008}
+  #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#f4ecd8d9;border:2px solid #d9a441;box-shadow:0 2px 6px #0009;pointer-events:none}
+  #stick.on{border-color:#d9a441}
+  #bMap{position:fixed;right:22px;bottom:calc(env(safe-area-inset-bottom) + 100px);width:64px;height:64px;min-width:0;padding:0;border-radius:50%;font-size:14px}
+  #mapOv{position:fixed;inset:0;z-index:50;display:none;background:#0d110bf2;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px)}
+  #mapOv.on{display:flex}
+  #mapCv{flex:1;width:100%;min-height:0;display:block}
+  #mapCap{font-size:12px;color:#bfb49a;margin:8px 0 10px;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud"><div><div id="clock">11月15日 06:40 朝</div><div id="place"></div><div id="hp"><i></i></div><div id="purse"></div></div>
+<div id="wind"><span id="windTxt">西の風</span><div id="windArrow"><svg width="20" height="20" viewBox="-10 -10 20 20"><path d="M-7 0H6M2-4L7 0L2 4" stroke="#f4ecd8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div></div>
+<div id="toast"></div>
+<div id="bar"><button class="btn" id="bGait">歩く</button><button class="btn" id="bProne">伏せる</button><button class="btn" id="bBino">双眼鏡</button><button class="btn" id="bTool">弾</button></div>
+<button class="btn" id="bMap">地図</button>
+<div id="mapOv"><canvas id="mapCv"></canvas><div id="mapCap">里山・畑際（400m×600m）。獣の居場所は地図には出ない</div><button class="btn on" id="bMapClose" style="min-width:160px">閉じる</button></div>
+<div id="stick"><div id="knob"></div></div>
+<div id="dbg">ここにタップの受け取り状況が出ます</div>
+<div class="ov" id="card"><div class="in"><img id="cardImg" alt=""><h2 id="cardH"></h2><p id="cardP"></p><div class="row" id="cardRow"></div></div></div>
+<button class="btn on" id="bHut">小屋に入る</button>
+<div class="ov" id="title"><div class="in tin"><img src="assets/logo.jpg" alt="猟 WILD HARVEST" class="logo">
+  <div id="loading"><div id="loadTrack"><div id="loadBar"></div></div><div id="loadTxt">絵を読み込んでいます…</div></div>
+  <div class="col"><button class="btn on" id="tCont">つづきから</button><button class="btn" id="tNew">はじめから</button><button class="btn" id="tHelp">遊び方</button></div>
+  <p class="fine">本州編・里山　NONO GAMES</p></div></div>
+<div class="ov" id="base"><div class="in bin"><img id="baseImg" alt="" class="bimg"><h2 id="baseH"></h2><p id="baseStat" class="fine"></p>
+  <div id="tabs"><button data-t="cook">料理</button><button data-t="shop">補充</button><button data-t="log">日誌</button><button data-t="dex">図鑑</button><button data-t="sleep">寝る</button></div>
+  <div id="baseBody"></div></div></div>
+<div class="ov" id="help"><div class="in">
+  <h1>遊び方</h1>
+  <div class="sub">本州編・里山。11月15日、猟期の初日から</div>
+  <ul>
+    <li>左下の<b>スティック</b>を倒した方へ歩く。地面を<b>タップ</b>してもその場所へ歩く。足跡・血痕・ヌタ場・掘り起こし跡・食痕はタップで調べる。</li>
+    <li>見えるのは<b>猟師の目に入る範囲だけ</b>。木・藪・竹・岩の向こうは影になる。</li>
+    <li>影の中の獣は<b>音の波紋</b>だけ。小さな輪は足音、二重の輪は走る音、黄色い輪は鹿の警戒の声や鳥の羽音。</li>
+    <li>白い粒は<b>あなたの匂い</b>。風下へ流れ、影の中の獣にも届く。</li>
+    <li><b>伏せる</b>とススキや倒木に隠れられる。<b>双眼鏡</b>は向いた先だけ200m先まで。</li>
+    <li>見えている獣を<b>長押し</b>で構え、輪が小さい時に離して撃つ。仕留めたらタップで回収し、小屋まで運ぶ。右下のボタンで弾（スラッグ／細粒）を替える。</li>
+    <li><b>罠猟</b>の日は右下の「罠を置く」で足元に仕掛ける。かかるのは翌朝以降。歩いて見回る。</li>
+    <li>夜は<b>小屋</b>で料理・補充・日誌。帰った時だけセーブされる。お金は活動した日の朝に6,000円支給。</li>
+  </ul>
+  <div class="row"><button class="btn on" id="bStart" style="min-width:160px">閉じる</button></div>
+</div></div>
+<script src="world.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
