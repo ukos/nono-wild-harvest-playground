@@ -217,7 +217,7 @@ let VW = 0, VH = 0, DPR = 1, UZ = 1;
 function baseZoom() { return Math.min(VW / 28, VH / 60); }
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR); fog.width = Math.round(VW * DPR / FOG.q); fog.height = Math.round(VH * DPR / FOG.q); }
 // 死角の見せ方（a=濃さ、q=縮めて描いて引き伸ばす倍率＝縁のぼけ、over=樹冠を死角の上に描く）
-const FOG = { a: 0.45, q: 6, over: true };
+const FOG = { a: 0.45, q: 6, over: true, mode: 'soft' };
 addEventListener('resize', () => { resize(); if (S) snapCam(); });
 function camGoal() {
   const h = S.h;
@@ -690,17 +690,28 @@ function drawEdges(c, z) {
   for (const r of S.ripples) { if (r.t > 0.9 || isVisible(r.x, r.y)) continue; const hear = r.k === 'bark' ? 260 : r.k === 'flee' ? 150 : r.k === 'flush' ? 200 : r.k === 'step' ? 55 : 40; if (Math.hypot(r.x - h.x, r.y - h.y) > hear) continue; put(r.x, r.y, r.k === 'bark' || r.k === 'flush' ? 'rgba(255,214,140,.9)' : 'rgba(244,236,216,.6)', null); }
 }
 function drawFog(ox, oy, z) {
-  const f = fx, N = S.rayN, h = S.h;
+  // FOG.mode: dark=暗く塗る / fade=遮る物のすぐ後ろだけ暗く、先へ行くほど消える / desat=色を抜いて霞ませる / mist=白い靄
+  const f = fx, N = S.rayN, h = S.h, q = FOG.q, mode0 = S.bino ? 'dark' : FOG.mode;
+  // soft=色を弱めに抜き、遮る物の後ろほど濃く、先へ行くほど消す（採用）
+  const mode = mode0 === 'soft' ? 'desat' : mode0, fade = mode0 === 'fade' || mode0 === 'soft';
+  const col = mode === 'mist' ? '226,229,222' : mode === 'desat' ? '128,128,128' : '8,11,7';
+  const A = mode === 'mist' ? 0.5 : mode0 === 'soft' ? 0.7 : mode === 'desat' ? 1 : FOG.a;
   f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, fog.width, fog.height);
-  f.fillStyle = `rgba(8,11,7,${FOG.a})`; f.fillRect(0, 0, fog.width, fog.height);
-  const q = FOG.q; f.setTransform(DPR * z / q, 0, 0, DPR * z / q, DPR * ox / q, DPR * oy / q);
-  f.globalCompositeOperation = 'destination-out';
+  f.fillStyle = `rgba(${col},${A})`; f.fillRect(0, 0, fog.width, fog.height);
+  f.setTransform(DPR * z / q, 0, 0, DPR * z / q, DPR * ox / q, DPR * oy / q);
   const R = S.bino ? 200 : sightRange();
-  const g = f.createRadialGradient(h.x, h.y, 0, h.x, h.y, R); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.72, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-  f.fillStyle = S.bino ? '#000' : g; f.beginPath();
-  for (let i = 0; i < N; i++) { const a = i / N * TAU, r = S.rays[i]; const x = h.x + Math.cos(a) * r, y = h.y + Math.sin(a) * r; i ? f.lineTo(x, y) : f.moveTo(x, y); }
-  f.closePath(); f.fill(); f.globalCompositeOperation = 'source-over';
-  cx.setTransform(1, 0, 0, 1, 0, 0); cx.imageSmoothingEnabled = true; cx.drawImage(fog, 0, 0, cv.width, cv.height);
+  const grad = () => { const g = f.createRadialGradient(h.x, h.y, 0, h.x, h.y, R); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.72, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); return g; };
+  const poly = ext => { f.beginPath(); for (let i = 0; i < N; i++) { const a = i / N * TAU, r = ext ? Math.min(R, S.rays[i] + ext) : S.rays[i]; const x = h.x + Math.cos(a) * r, y = h.y + Math.sin(a) * r; i ? f.lineTo(x, y) : f.moveTo(x, y); } f.closePath(); };
+  if (fade) {
+    // 見える距離の内側はいったん全部晴らし、遮る物の後ろに 14m の帯だけ戻す（根元ほど濃い）
+    f.globalCompositeOperation = 'destination-out'; f.fillStyle = grad(); f.beginPath(); f.arc(h.x, h.y, R, 0, TAU); f.fill();
+    f.globalCompositeOperation = 'source-over'; const n = 6, L = 14;
+    for (let k = n; k >= 1; k--) { f.fillStyle = `rgba(${col},${A / n})`; poly(L * k / n); f.fill(); }
+  }
+  f.globalCompositeOperation = 'destination-out'; f.fillStyle = S.bino ? '#000' : grad(); poly(0); f.fill(); f.globalCompositeOperation = 'source-over';
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.imageSmoothingEnabled = true;
+  if (mode === 'desat') { cx.globalCompositeOperation = 'saturation'; cx.drawImage(fog, 0, 0, cv.width, cv.height); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = mode0 === 'soft' ? 0.15 : 0.3; cx.drawImage(fog, 0, 0, cv.width, cv.height); cx.globalAlpha = 1; }
+  else cx.drawImage(fog, 0, 0, cv.width, cv.height);
 }
 function mark(c, x, y, lv, z) {
   const txt = lv === 1 ? '?' : lv === 2 ? '!' : '!!', col = lv === 1 ? '#f2d16b' : lv === 2 ? '#f09a4a' : '#e2533b', r = 11 / z;
