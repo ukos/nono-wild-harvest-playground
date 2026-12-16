@@ -130,6 +130,7 @@ function losClear(ax, ay, bx, by, low) {
   occNear(mx, my, L / 2 + 3, _tmp);
   for (const o of _tmp) {
     if (o.low && !low) continue;
+    if (o.k === 'tree') continue; // 細い幹1本では視線は切れない
     if (Math.hypot(ax - o.x, ay - o.y) < o.r || Math.hypot(bx - o.x, by - o.y) < o.r) continue;
     if (segDist(o.x, o.y, ax, ay, bx, by) < o.r) return false;
   }

@@ -351,6 +351,7 @@ function castRays() {
   occNear(h.x, h.y, reach, _near);
   for (const o of _near) {
     if (o.low && !S.prone) continue;
+    if (o.k === 'tree') continue; // 細い幹1本では死角を作らない（藪・岩・竹・倒木だけ）
     const dx = o.x - h.x, dy = o.y - h.y, d = Math.hypot(dx, dy);
     if (d <= o.r || d - o.r > reach) continue;
     const a = Math.atan2(dy, dx), half = Math.asin(Math.min(1, o.r / d));
