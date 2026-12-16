@@ -921,7 +921,7 @@ function restUntil() {
   G.hp = 100; addDays(G, n - 1); G.day += n - 1; sleep();
 }
 // ---- タイトル ----
-function showTitle() { $('title').classList.add('on'); $('tCont').style.display = loadSave() ? '' : 'none'; }
+function showTitle() { $('title').classList.add('on'); $('tBtns').style.display = ''; $('tCont').style.display = loadSave() ? '' : 'none'; }
 function toTitle() { closeCard(); $('base').classList.remove('on'); S = null; G = null; showTitle(); }
 function continueGame() { closeCard(); G = loadSave(); if (!G) { toTitle(); return; } $('title').classList.remove('on'); if (G.atBase) { S = null; showBase(['つづきから再開した']); } else { if (!G.today) newToday(); startDay(); toast(`${dStr(G)}の朝から再開`, 2.4); } }
 function chooseMode() { card('', '猟法を選ぶ', '<b>銃猟</b>：忍び寄って撃つ。スラッグ弾で大物、細粒散弾で鳥。<br><b>罠猟</b>：獣道に罠を仕掛け、翌朝から見回る。<br>小屋でいつでも切り替えられる。', [['銃猟', () => begin('gun')], ['罠猟', () => begin('trap')]]); }

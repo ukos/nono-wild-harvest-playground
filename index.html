@@ -61,7 +61,7 @@
   #mapCap{font-size:12px;color:#bfb49a;margin:8px 0 10px;text-align:center}
 </style>
 </head>
-<body>
+<body class="menu">
 <canvas id="cv"></canvas>
 <div id="hud"><div><div id="clock">11月15日 06:40 朝</div><div id="place"></div><div id="hp"><i></i></div><div id="purse"></div></div>
 <div id="wind"><span id="windTxt">西の風</span><div id="windArrow"><svg width="20" height="20" viewBox="-10 -10 20 20"><path d="M-7 0H6M2-4L7 0L2 4" stroke="#f4ecd8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div></div>
@@ -73,9 +73,9 @@
 <div id="dbg">ここにタップの受け取り状況が出ます</div>
 <div class="ov" id="card"><div class="in"><img id="cardImg" alt=""><h2 id="cardH"></h2><p id="cardP"></p><div class="row" id="cardRow"></div></div></div>
 <button class="btn on" id="bHut">小屋に入る</button>
-<div class="ov" id="title"><div class="in tin"><img src="assets/logo.jpg" alt="猟 WILD HARVEST" class="logo">
+<div class="ov on" id="title"><div class="in tin"><img src="assets/logo.jpg" alt="猟 WILD HARVEST" class="logo">
   <div id="loading"><div id="loadTrack"><div id="loadBar"></div></div><div id="loadTxt">絵を読み込んでいます…</div></div>
-  <div class="col"><button class="btn on" id="tCont">つづきから</button><button class="btn" id="tNew">はじめから</button><button class="btn" id="tHelp">遊び方</button></div>
+  <div class="col" id="tBtns" style="display:none"><button class="btn on" id="tCont">つづきから</button><button class="btn" id="tNew">はじめから</button><button class="btn" id="tHelp">遊び方</button></div>
   <p class="fine">本州編・里山　NONO GAMES</p></div></div>
 <div class="ov" id="base"><div class="in bin"><img id="baseImg" alt="" class="bimg"><h2 id="baseH"></h2><p id="baseStat" class="fine"></p>
   <div id="tabs"><button data-t="cook">料理</button><button data-t="shop">補充</button><button data-t="log">日誌</button><button data-t="dex">図鑑</button><button data-t="sleep">寝る</button></div>
