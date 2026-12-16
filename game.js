@@ -695,7 +695,7 @@ function drawFog(ox, oy, z) {
   // soft=色を弱めに抜き、遮る物の後ろほど濃く、先へ行くほど消す（採用）
   const mode = mode0 === 'soft' ? 'desat' : mode0, fade = mode0 === 'fade' || mode0 === 'soft';
   const col = mode === 'mist' ? '226,229,222' : mode === 'desat' ? '128,128,128' : '8,11,7';
-  const A = mode === 'mist' ? 0.5 : mode0 === 'soft' ? 0.7 : mode === 'desat' ? 1 : FOG.a;
+  const A = mode === 'mist' ? 0.5 : mode0 === 'soft' ? 1 : mode === 'desat' ? 1 : FOG.a;
   f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, fog.width, fog.height);
   f.fillStyle = `rgba(${col},${A})`; f.fillRect(0, 0, fog.width, fog.height);
   f.setTransform(DPR * z / q, 0, 0, DPR * z / q, DPR * ox / q, DPR * oy / q);
@@ -705,12 +705,12 @@ function drawFog(ox, oy, z) {
   if (fade) {
     // 見える距離の内側はいったん全部晴らし、遮る物の後ろに 14m の帯だけ戻す（根元ほど濃い）
     f.globalCompositeOperation = 'destination-out'; f.fillStyle = grad(); f.beginPath(); f.arc(h.x, h.y, R, 0, TAU); f.fill();
-    f.globalCompositeOperation = 'source-over'; const n = 6, L = 14;
+    f.globalCompositeOperation = 'source-over'; const n = 6, L = mode0 === 'soft' ? 18 : 14;
     for (let k = n; k >= 1; k--) { f.fillStyle = `rgba(${col},${A / n})`; poly(L * k / n); f.fill(); }
   }
   f.globalCompositeOperation = 'destination-out'; f.fillStyle = S.bino ? '#000' : grad(); poly(0); f.fill(); f.globalCompositeOperation = 'source-over';
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.imageSmoothingEnabled = true;
-  if (mode === 'desat') { cx.globalCompositeOperation = 'saturation'; cx.drawImage(fog, 0, 0, cv.width, cv.height); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = mode0 === 'soft' ? 0.15 : 0.3; cx.drawImage(fog, 0, 0, cv.width, cv.height); cx.globalAlpha = 1; }
+  if (mode === 'desat') { cx.globalCompositeOperation = 'saturation'; cx.drawImage(fog, 0, 0, cv.width, cv.height); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = mode0 === 'soft' ? 0.45 : 0.3; cx.drawImage(fog, 0, 0, cv.width, cv.height); cx.globalAlpha = 1; }
   else cx.drawImage(fog, 0, 0, cv.width, cv.height);
 }
 function mark(c, x, y, lv, z) {
