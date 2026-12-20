@@ -26,7 +26,7 @@ const HUT = { x: 178, y: 585, r: 14 };
 const PROPS = [
   { k: 'hut', x: 178, y: 584, w: 11, h: 9.2, solid: true },
   { k: 'woodpile', x: 192, y: 583, w: 5, h: 3.1, solid: true },
-  { k: 'truck', x: 211, y: 586, w: 3.4, h: 6, solid: true },
+  { k: 'truck_empty', x: 211, y: 586, w: 3.2, h: 6, solid: true },
   { k: 'barrel', x: 165, y: 579, w: 2.6, h: 2.6, solid: false },
   { k: 'rack', x: 178, y: 574, w: 7, h: 2, solid: false }
 ];

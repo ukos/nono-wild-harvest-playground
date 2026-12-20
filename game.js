@@ -20,7 +20,7 @@ const sprNames = ['h_stand', 'h_walkA', 'h_walkB', 'h_stalk', 'h_prone', 'h_aim'
   'tree_oak', 'tree_ginkgo', 'tree_maple', 'tree_bare', 'cedar_a', 'cedar_b', 'cedar_c', 'bamboo_a', 'bamboo_b', 'bamboo_c',
   'bush_a', 'bush_b', 'bush_c', 'bush_d', 'susuki_a', 'susuki_b', 'susuki_c', 'susuki_d', 'log_a', 'log_b',
   'rock_a', 'rock_b', 'rock_c', 'rock_d', 'rock_e', 'tr_boar', 'tr_deer', 'tr_pheasant', 'wallow', 'rooting', 'browse',
-  'dung_deer', 'dung_boar', 'blood_drops', 'blood_smear', 'snare', 'snare_hidden', 'boxtrap_open', 'boxtrap_closed', 'hut', 'woodpile', 'truck', 'barrel', 'rack'];
+  'dung_deer', 'dung_boar', 'blood_drops', 'blood_smear', 'snare', 'snare_hidden', 'boxtrap_open', 'boxtrap_closed', 'hut', 'woodpile', 'truck', 'barrel', 'rack', 'guts', 'bloodpool', 'truck_empty', 'truck_deer', 'truck_boar'];
 const texNames = ['grass', 'leaf', 'cedar', 'path', 'mud', 'field', 'meadow', 'water'];
 let loaded = 0; const total = sprNames.length + texNames.length;
 const onLoad = () => { loaded++; $('loadBar').style.width = (loaded / total * 100) + '%'; if (loaded === total) ready(); };
@@ -119,7 +119,7 @@ function drawStatics(c, inV) {
   for (const l of WD.logs) if (inV(l.x, l.y, l.len)) spr(c, l.spr, l.x, l.y, l.len, l.rot);
   for (const r of WD.rocks) if (inV(r.x, r.y, r.r * 1.3)) spr(c, r.spr, r.x, r.y, r.r * 2.3, r.rot);
   for (const b of WD.bushes) if (inV(b.x, b.y, b.r * 1.3)) spr(c, b.spr, b.x, b.y, b.r * 2.4, b.rot);
-  for (const p of WD.PROPS) if (inV(p.x, p.y, Math.max(p.w, p.h)) && !(p.k === 'truck' && S && S.truck)) { const im = SPR[p.k]; if (im && im.width) c.drawImage(im, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h); }
+  for (const p of WD.PROPS) if (inV(p.x, p.y, Math.max(p.w, p.h)) && !(p.k === 'truck_empty' && S && S.truck)) { const im = SPR[p.k]; if (im && im.width) c.drawImage(im, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h); }
 }
 // 画像を「長い辺 = size メートル」で、中心(x,y)・回転rotで描く
 function spr(g, name, x, y, size, rot) {
@@ -339,7 +339,7 @@ function readSign(s) {
 function pickUp(a) {
   if (a.sp === 'pheasant') { S.animals.splice(S.animals.indexOf(a), 1); if (a.spoiled) { toast('羽だけ拾った。食べられる所は残っていない', 2.4); return; } S.bag = (S.bag || 0) + 1; toast('キジを回収した。腰に下げた', 2.4); return; }
   const mins = dressMin(a), old = Math.round(a.age || 0);
-  card('', `${a.name}を回収する`,
+  card('assets/card_dress.jpg', `${a.name}を回収する`,
     `その場で放血と内臓出しをすると、運ぶのが楽になり、肉も傷まない。ただし時計が<b>${mins}分</b>進み、音と血の匂いでまわりの獣が気づく。<br>そのまま運べばすぐ動けるが、重く、時間がたつほど肉が傷む。${old > 5 ? `（仕留めてから${old}分たっている）` : ''}`,
     [['その場で内臓を出す', () => { closeCard(); startDress(a); }], ['そのまま運ぶ', () => { closeCard(); carryUp(a); }]]);
 }
@@ -372,7 +372,7 @@ function callTruck() {
   const h = S.h; if (!ROAD) buildRoad();
   const target = roadCellNear(h.x, h.y, 6);
   if (target < 0) { toast('ここは山道から離れている。軽トラは山道までしか入れない', 2.4); return; }
-  const T = S.truck, sx = T ? T.x : WD.PROPS.find(p => p.k === 'truck').x, sy = T ? T.y : WD.PROPS.find(p => p.k === 'truck').y;
+  const T = S.truck, sx = T ? T.x : WD.PROPS.find(p => p.k === 'truck_empty').x, sy = T ? T.y : WD.PROPS.find(p => p.k === 'truck_empty').y;
   const from = roadCellNear(sx, sy, 16);
   const route = from >= 0 ? roadRoute(from, target) : null;
   if (!route) { toast('道がないので軽トラは来られない', 2.4); return; }
@@ -381,6 +381,8 @@ function callTruck() {
   const eta = Math.max(1, Math.round(L / TRUCK_SPEED * 0.9));
   const hit = new Set();
   for (let k = 0; k < route.length; k += 4) { const [px, py] = route[k]; for (const a of S.animals) { if (a.st === 'down' || a.st === 'trapped' || a.fly || hit.has(a)) continue; if (Math.hypot(a.x - px, a.y - py) < 60) { hit.add(a); a.alert += 1; a.threat = { x: px, y: py }; } } }
+  // 猟師に重ならないよう、5m手前で停める
+  while (route.length > 2 && Math.hypot(route[route.length - 1][0] - h.x, route[route.length - 1][1] - h.y) < 5) route.pop();
   const [ex, ey] = route[route.length - 1], [qx, qy] = route[Math.max(0, route.length - 2)];
   S.truck = { x: ex, y: ey, ang: Math.atan2(ey - qy, ex - qx) || 0, st: 'park', len: L };
   S.rings.push({ x: ex, y: ey, R: 60, t: 0, k: 'engine' });
@@ -398,15 +400,20 @@ function updateTruck(dt) {
   }
   // ボタン：山道の近くなら「呼ぶ」、停まった軽トラの近くなら「積んで帰る」
   let show = false;
-  if (!S.over && !S.dress && Math.hypot(h.x - HUT.x, h.y - HUT.y) > 30) {
-    if (T && T.st === 'park' && Math.hypot(h.x - T.x, h.y - T.y) < 6) { b.textContent = h.carry ? '積んで帰る' : '乗って帰る'; b.dataset.k = 'ride'; show = true; }
+  if (!S.over && !S.dress && !S.loaded && Math.hypot(h.x - HUT.x, h.y - HUT.y) > 30) {
+    if (T && T.st === 'park' && Math.hypot(h.x - T.x, h.y - T.y) < 10) { b.textContent = h.carry ? '積んで帰る' : '乗って帰る'; b.dataset.k = 'ride'; show = true; }
     else if (!(T && T.st === 'drive')) { if (!ROAD) buildRoad(); if (roadCellNear(h.x, h.y, 6) >= 0) { b.textContent = '軽トラを呼ぶ'; b.dataset.k = 'call'; show = true; } }
   }
   b.classList.toggle('show', show);
 }
 $('bTruck').onclick = () => {
   if (!S || S.over) return; const b = $('bTruck');
-  if (b.dataset.k === 'ride') { S.byTruck = true; if (S.h.carry) logEv(`${S.h.carry.name}を軽トラに積んだ`); logEv('軽トラで小屋へ帰った'); enterBase(); }
+  if (b.dataset.k === 'ride') {
+    S.byTruck = true; const a = S.h.carry;
+    if (a) { logEv(`${a.name}を軽トラに積んだ`); S.truck.load = a.sp === 'deer' ? 'truck_deer' : 'truck_boar'; S.loaded = true; b.classList.remove('show');
+      card('assets/card_truck.jpg', '軽トラに積んだ', `${a.name}を荷台に載せた。もう重くない。<br>このまま乗って小屋へ帰る。`, [['小屋へ帰る', () => { closeCard(); logEv('軽トラで小屋へ帰った'); enterBase(); }]]);
+    } else { logEv('軽トラで小屋へ帰った'); enterBase(); }
+  }
   else callTruck();
 };
 // ---------- 現場処理（放血・内臓出し）----------
@@ -428,8 +435,8 @@ function startDress(a) {
   for (const o of S.animals) { if (o === a || o.st === 'down' || o.st === 'trapped' || o.fly) continue; const dd = Math.hypot(o.x - a.x, o.y - a.y); if (dd < 45) { o.alert += 3 * (1 - dd / 45) + 0.3; o.threat = { x: a.x, y: a.y }; } }
   for (let i = 0; i < 8; i++) S.scent.push({ x: a.x + (rnd() - 0.5) * 2, y: a.y + (rnd() - 0.5) * 2, age: 0, j: rnd() * TAU, blood: true });
   passMinutes(mins); a.dressed = true;
-  S.guts.push({ x: a.x + Math.cos(a.face + 1.6) * 1.2, y: a.y + Math.sin(a.face + 1.6) * 1.2, rot: rnd() * TAU });
-  for (let i = 0; i < 6; i++) S.blood.push({ x: a.x + (rnd() - 0.5) * 2.4, y: a.y + (rnd() - 0.5) * 2.4, t: S.min, dir: rnd() * TAU, seen: 1, rot: rnd() * TAU, smear: rnd() < 0.5 });
+  S.guts.push({ x: a.x + Math.cos(a.face + 1.6) * 1.3, y: a.y + Math.sin(a.face + 1.6) * 1.3, rot: rnd() * TAU, bx: a.x, by: a.y, brot: rnd() * TAU });
+  for (let i = 0; i < 2; i++) S.blood.push({ x: a.x + (rnd() - 0.5) * 2.4, y: a.y + (rnd() - 0.5) * 2.4, t: S.min, dir: rnd() * TAU, seen: 1, rot: rnd() * TAU, smear: rnd() < 0.5 });
   logEv(`${a.name}の内臓をその場で出した（現場処理をした）`);
   carryUp(a, true, mins);
 }
@@ -713,7 +720,7 @@ function drawAnimal(c, a) {
 }
 function hunterSprite() {
   const h = S.h;
-  if (h.carry && h.carry.sp === 'boar') return 'h_carry';
+  if (h.carry && !S.loaded && h.carry.sp === 'boar') return 'h_carry';
   if (S.prone) return 'h_prone';
   if (S.aim && S.aim.a) return S.gait === 'stalk' ? 'h_stalk' : 'h_aim';
   if (h.trapT > 0) return 'h_trap';
@@ -724,7 +731,7 @@ function hunterSprite() {
 }
 function drawHunter(c) {
   const h = S.h;
-  if (h.carry && h.carry.sp === 'deer') { const back = h.face + Math.PI; c.save(); c.translate(h.x + Math.cos(back) * 2.6, h.y + Math.sin(back) * 2.6); c.rotate(h.face + (Math.cos(h.face) < 0 ? Math.PI : 0)); const im = SPR[h.carry.look + '_dead'], k = SP.deer.len * SZ / Math.max(im.width, im.height); c.drawImage(im, -im.width * k / 2, -im.height * k / 2, im.width * k, im.height * k); c.restore(); }
+  if (h.carry && !S.loaded && h.carry.sp === 'deer') { const back = h.face + Math.PI; c.save(); c.translate(h.x + Math.cos(back) * 2.6, h.y + Math.sin(back) * 2.6); c.rotate(h.face + (Math.cos(h.face) < 0 ? Math.PI : 0)); const im = SPR[h.carry.look + '_dead'], k = SP.deer.len * SZ / Math.max(im.width, im.height); c.drawImage(im, -im.width * k / 2, -im.height * k / 2, im.width * k, im.height * k); c.restore(); }
   const im = SPR[hunterSprite()], H = (S.prone ? 1.15 : 1.0) * SZ, f = h.face;
   c.save(); c.translate(h.x, h.y);
   c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(0.15, 0.25, 0.85, 0.55, 0, 0, TAU); c.fill();
@@ -749,8 +756,8 @@ function draw() {
   for (const p of S.prints) { if (p.seen <= 0 || !inV(p.x, p.y, 2)) continue; c.globalAlpha = Math.max(0.35, 0.95 - (S.min - p.t) / 400); spr(c, SP[p.sp].tr, p.x, p.y, p.sp === 'pheasant' ? 1.4 : 2.2, p.dir + Math.PI / 2); }
   c.globalAlpha = 1;
   for (const b of S.blood) if (b.seen > 0 && inV(b.x, b.y, 1)) spr(c, b.smear ? 'blood_smear' : 'blood_drops', b.x, b.y, 0.9, b.rot);
-  for (const g of S.guts) if (inV(g.x, g.y, 2)) { c.save(); c.translate(g.x, g.y); c.rotate(g.rot); c.fillStyle = 'rgba(92,18,20,.85)'; c.beginPath(); c.ellipse(0, 0, 0.9, 0.55, 0, 0, TAU); c.fill(); c.fillStyle = 'rgba(150,60,70,.9)'; c.beginPath(); c.ellipse(0.25, -0.1, 0.42, 0.26, 0.4, 0, TAU); c.fill(); c.restore(); }
-  if (S.truck && inV(S.truck.x, S.truck.y, 5)) { const T = S.truck, im = SPR.truck; c.save(); c.translate(T.x, T.y); c.rotate(T.ang - Math.PI / 2); c.drawImage(im, -1.7, -3, 3.4, 6); c.restore(); }
+  for (const g of S.guts) if (inV(g.x, g.y, 3)) { spr(c, 'bloodpool', g.bx, g.by, 2.2, g.brot); spr(c, 'guts', g.x, g.y, 1.9, g.rot); }
+  if (S.truck && inV(S.truck.x, S.truck.y, 5)) { const T = S.truck, im = SPR[T.load || 'truck_empty']; c.save(); c.translate(T.x, T.y); c.rotate(T.ang - Math.PI / 2); c.drawImage(im, -1.6, -3, 3.2, 6); c.restore(); }
   for (const f of S.feathers) if (inV(f.x, f.y, 1)) spr(c, 'feathers', f.x, f.y, 1.2, f.rot);
   // ススキ（伏せていない時は猟師より下）
   const drawGrass = () => { for (const g of WD.grass) if (inV(g.x, g.y, g.r * 1.4)) spr(c, g.spr, g.x, g.y, g.r * 1.9, g.rot); };
