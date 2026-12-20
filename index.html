@@ -34,6 +34,7 @@
   #purse{font-size:12px;color:#e8dcc0;margin-top:5px;text-shadow:0 1px 2px #000}
   #bar .btn{min-width:74px;padding:0 10px;font-size:14px}
   #bHut{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 228px);display:none;z-index:20}#bHut.show{display:block}
+  #bTruck{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 228px);display:none;z-index:20;min-width:150px}#bTruck.show{display:block}
   #title{display:none;z-index:60}#title.on{display:flex}
   .tin{text-align:center}.logo{width:100%;max-width:320px;border-radius:14px;display:block;margin:0 auto 14px}
   .col{display:flex;flex-direction:column;gap:10px;align-items:center;margin:6px 0 10px}.col .btn{min-width:220px}
@@ -50,7 +51,7 @@
   .nb{background:#efe6cf url(assets/notebook.jpg) center/cover;color:#3a3226;border-radius:10px;padding:10px 14px}.nb h4{margin:10px 0 2px;font-size:14px}.nb ul{margin:0;padding-left:18px;font-size:13px}
   .dex{display:flex;gap:10px;align-items:center;margin:8px 0}.dex img{width:64px;height:64px;object-fit:contain;background:#ffffff10;border-radius:10px;flex:none}.dex.dim{opacity:.6}.dex .q{width:64px;height:64px;border-radius:10px;background:#ffffff10;display:grid;place-items:center;font-size:26px;flex:none}
   .wide{width:100%;margin:8px 0}
-  body.menu #hud,body.menu #bar,body.menu #stick,body.menu #bMap,body.menu #dbg,body.menu #bHut{visibility:hidden}
+  body.menu #hud,body.menu #bar,body.menu #stick,body.menu #bMap,body.menu #dbg,body.menu #bHut,body.menu #bTruck{visibility:hidden}
   #stick{position:fixed;left:22px;bottom:calc(env(safe-area-inset-bottom) + 82px);width:128px;height:128px;border-radius:50%;background:#16150fa6;border:2px solid #f4ecd866;touch-action:none;box-shadow:0 2px 10px #0008}
   #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#f4ecd8d9;border:2px solid #d9a441;box-shadow:0 2px 6px #0009;pointer-events:none}
   #stick.on{border-color:#d9a441}
@@ -72,7 +73,7 @@
 <div id="stick"><div id="knob"></div></div>
 <div id="dbg">ここにタップの受け取り状況が出ます</div>
 <div class="ov" id="card"><div class="in"><img id="cardImg" alt=""><h2 id="cardH"></h2><p id="cardP"></p><div class="row" id="cardRow"></div></div></div>
-<button class="btn on" id="bHut">小屋に入る</button>
+<button class="btn on" id="bHut">小屋に入る</button><button class="btn on" id="bTruck">軽トラを呼ぶ</button>
 <div class="ov on" id="title"><div class="in tin"><img src="assets/logo.jpg" alt="猟 WILD HARVEST" class="logo">
   <div id="loading"><div id="loadTrack"><div id="loadBar"></div></div><div id="loadTxt">絵を読み込んでいます…</div></div>
   <div class="col" id="tBtns" style="display:none"><button class="btn on" id="tCont">つづきから</button><button class="btn" id="tNew">はじめから</button><button class="btn" id="tHelp">遊び方</button></div>
@@ -89,7 +90,9 @@
     <li>影の中の獣は<b>音の波紋</b>だけ。小さな輪は足音、二重の輪は走る音、黄色い輪は鹿の警戒の声や鳥の羽音。</li>
     <li>白い粒は<b>あなたの匂い</b>。風下へ流れ、影の中の獣にも届く。</li>
     <li><b>伏せる</b>とススキや倒木に隠れられる。<b>双眼鏡</b>は向いた先だけ200m先まで。</li>
-    <li>見えている獣を<b>長押し</b>で構え、輪が小さい時に離して撃つ。仕留めたらタップで回収し、小屋まで運ぶ。右下のボタンで弾（スラッグ／細粒）を替える。</li>
+    <li>見えている獣を<b>長押し</b>で構え、輪が小さい時に離して撃つ。右下のボタンで弾（スラッグ／細粒）を替える。</li>
+    <li>仕留めたらタップで回収。<b>その場で内臓を出す</b>と運ぶのが楽で肉も傷まないが、時計が進み、まわりの獣が気づく。<b>そのまま運ぶ</b>と重く、猪や鹿は時間がたつほど肉が減る。</li>
+    <li><b>山道</b>の近くなら「軽トラを呼ぶ」で軽トラが来て、獲物を積んで小屋へ帰れる。エンジン音で近くの獣が警戒する。道のない所には来られない。</li>
     <li><b>罠猟</b>の日は右下の「罠を置く」で足元に仕掛ける。かかるのは翌朝以降。歩いて見回る。</li>
     <li>夜は<b>小屋</b>で料理・補充・日誌。帰った時だけセーブされる。お金は活動した日の朝に6,000円支給。</li>
   </ul>

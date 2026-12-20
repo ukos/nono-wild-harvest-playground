@@ -119,7 +119,7 @@ function drawStatics(c, inV) {
   for (const l of WD.logs) if (inV(l.x, l.y, l.len)) spr(c, l.spr, l.x, l.y, l.len, l.rot);
   for (const r of WD.rocks) if (inV(r.x, r.y, r.r * 1.3)) spr(c, r.spr, r.x, r.y, r.r * 2.3, r.rot);
   for (const b of WD.bushes) if (inV(b.x, b.y, b.r * 1.3)) spr(c, b.spr, b.x, b.y, b.r * 2.4, b.rot);
-  for (const p of WD.PROPS) if (inV(p.x, p.y, Math.max(p.w, p.h))) { const im = SPR[p.k]; if (im && im.width) c.drawImage(im, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h); }
+  for (const p of WD.PROPS) if (inV(p.x, p.y, Math.max(p.w, p.h)) && !(p.k === 'truck' && S && S.truck)) { const im = SPR[p.k]; if (im && im.width) c.drawImage(im, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h); }
 }
 // 画像を「長い辺 = size メートル」で、中心(x,y)・回転rotで描く
 function spr(g, name, x, y, size, rot) {
@@ -190,6 +190,7 @@ function startDay() {
     t: 0, min: 6 * 60, gait: 'walk', prone: false, bino: false, over: false, shots: 0, walked: 0, started: true,
     h: { x: 200, y: 572, face: -Math.PI / 2, tx: null, ty: null, hp: G.hp, stepT: 0, carry: null, onArrive: null, read: 0, trapT: 0, anim: 0 },
     wind: { dir: 0.15, str: 1 }, animals: [], prints: [], blood: [], feathers: [], ripples: [], scent: [], rings: [], taps: [], aim: null, flash: 0, rays: null, rayN: 0,
+    dress: null, guts: [], truck: null,
     cam: { x: 0, y: 0, z: 9 }
   };
   const A = S.animals, groves = WD.BAMBOO_GROVES, trapped = new Set(G.traps.filter(t => t.caught).map(t => t.caught.pid));
@@ -302,11 +303,12 @@ if ('ontouchstart' in window) {
 function visibleAnimalNear(m, rad) { let best = null, bd = rad; for (const a of S.animals) { if (a.fly || !isVisible(a.x, a.y)) continue; const d = Math.hypot(a.x - m.x, a.y - m.y); if (d < bd) { bd = d; best = a; } } return best; }
 function tap(m) {
   const h = S.h;
+  if (S.dress) { toast('内臓を出している最中だ', 1.4); return; }
   if (S.bino) { h.face = Math.atan2(m.y - h.y, m.x - h.x); return; }
   const tr = G.traps.find(t => Math.hypot(t.x - m.x, t.y - m.y) < 2.8);
   if (tr) { walkTo(tr.x, tr.y + 2, () => checkTrap(tr)); return; }
   const dead = S.animals.find(a => a.st === 'down' && Math.hypot(a.x - m.x, a.y - m.y) < 3.5);
-  if (dead) { walkTo(dead.x, dead.y + 1.5, () => pickUp(dead)); return; }
+  if (dead) { if (h.carry) { toast('もう獲物を運んでいる', 1.6); return; } walkTo(dead.x, dead.y + 1.5, () => pickUp(dead)); return; }
   const pr = S.prints.filter(p => p.seen > 0 && Math.hypot(p.x - m.x, p.y - m.y) < 2.2).sort((a, b) => b.t - a.t)[0];
   if (pr) { walkTo(pr.x, pr.y + 1.2, () => readPrint(pr)); return; }
   const bl = S.blood.find(b => b.seen > 0 && Math.hypot(b.x - m.x, b.y - m.y) < 2);
@@ -336,7 +338,113 @@ function readSign(s) {
 }
 function pickUp(a) {
   if (a.sp === 'pheasant') { S.animals.splice(S.animals.indexOf(a), 1); if (a.spoiled) { toast('羽だけ拾った。食べられる所は残っていない', 2.4); return; } S.bag = (S.bag || 0) + 1; toast('キジを回収した。腰に下げた', 2.4); return; }
-  S.h.carry = a; S.animals.splice(S.animals.indexOf(a), 1); toast(`${a.name}を${a.sp === 'boar' ? '背負った' : '引きずって運ぶ'}。小屋へ帰ろう（南の端）`, 3);
+  const mins = dressMin(a), old = Math.round(a.age || 0);
+  card('', `${a.name}を回収する`,
+    `その場で放血と内臓出しをすると、運ぶのが楽になり、肉も傷まない。ただし時計が<b>${mins}分</b>進み、音と血の匂いでまわりの獣が気づく。<br>そのまま運べばすぐ動けるが、重く、時間がたつほど肉が傷む。${old > 5 ? `（仕留めてから${old}分たっている）` : ''}`,
+    [['その場で内臓を出す', () => { closeCard(); startDress(a); }], ['そのまま運ぶ', () => { closeCard(); carryUp(a); }]]);
+}
+// ---------- 軽トラ（山道沿いにだけ入れる）----------
+let ROAD = null;
+function buildRoad() {
+  const gw = Math.ceil(W.w), gh = Math.ceil(W.h), m = new Uint8Array(gw * gh);
+  for (let j = 0; j < GHt; j++) for (let i = 0; i < GWd; i++) if (tgrid[j * GWd + i] === TID.path) m[(j >> 1) * gw + (i >> 1)] = 1;
+  ROAD = { gw, gh, m };
+}
+function roadCellNear(x, y, R) {
+  const { gw, gh, m } = ROAD; let best = -1, bd = 1e9;
+  for (let j = Math.max(0, Math.floor(y - R)); j <= Math.min(gh - 1, Math.floor(y + R)); j++) for (let i = Math.max(0, Math.floor(x - R)); i <= Math.min(gw - 1, Math.floor(x + R)); i++) if (m[j * gw + i]) { const d = Math.hypot(i + 0.5 - x, j + 0.5 - y); if (d < bd && d <= R) { bd = d; best = j * gw + i; } }
+  return best;
+}
+function roadRoute(from, to) {
+  const { gw, gh, m } = ROAD, prev = new Int32Array(gw * gh).fill(-1), q = new Int32Array(gw * gh); let qh = 0, qt = 0;
+  prev[from] = from; q[qt++] = from;
+  while (qh < qt) { const c = q[qh++]; if (c === to) break; const ci = c % gw, cj = (c / gw) | 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= gw || nj >= gh) continue; const n = nj * gw + ni; if (!m[n] || prev[n] >= 0) continue; prev[n] = c; q[qt++] = n; } }
+  if (prev[to] < 0) return null;
+  const pts = []; for (let c = to; ; c = prev[c]) { pts.push([c % gw + 0.5, ((c / gw) | 0) + 0.5]); if (c === from) break; }
+  pts.reverse();
+  // 3m おきに間引いて走らせる
+  const out = [pts[0]]; let acc = 0; for (let k = 1; k < pts.length; k++) { acc += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); if (acc >= 3 || k === pts.length - 1) { out.push(pts[k]); acc = 0; } }
+  return out;
+}
+const TRUCK_SPEED = 12; // m/秒（画面上）。歩きの約3.5倍
+function callTruck() {
+  const h = S.h; if (!ROAD) buildRoad();
+  const target = roadCellNear(h.x, h.y, 6);
+  if (target < 0) { toast('ここは山道から離れている。軽トラは山道までしか入れない', 2.4); return; }
+  const T = S.truck, sx = T ? T.x : WD.PROPS.find(p => p.k === 'truck').x, sy = T ? T.y : WD.PROPS.find(p => p.k === 'truck').y;
+  const from = roadCellNear(sx, sy, 16);
+  const route = from >= 0 ? roadRoute(from, target) : null;
+  if (!route) { toast('道がないので軽トラは来られない', 2.4); return; }
+  let L = 0; for (let k = 1; k < route.length; k++) L += Math.hypot(route[k][0] - route[k - 1][0], route[k][1] - route[k - 1][1]);
+  // ボタンを押すとすぐ着く。ゲーム内の時計は道のりぶん進み、エンジン音は道沿い60m以内の獣に届く
+  const eta = Math.max(1, Math.round(L / TRUCK_SPEED * 0.9));
+  const hit = new Set();
+  for (let k = 0; k < route.length; k += 4) { const [px, py] = route[k]; for (const a of S.animals) { if (a.st === 'down' || a.st === 'trapped' || a.fly || hit.has(a)) continue; if (Math.hypot(a.x - px, a.y - py) < 60) { hit.add(a); a.alert += 1; a.threat = { x: px, y: py }; } } }
+  const [ex, ey] = route[route.length - 1], [qx, qy] = route[Math.max(0, route.length - 2)];
+  S.truck = { x: ex, y: ey, ang: Math.atan2(ey - qy, ex - qx) || 0, st: 'park', len: L };
+  S.rings.push({ x: ex, y: ey, R: 60, t: 0, k: 'engine' });
+  passMinutes(eta);
+  toast(`軽トラを呼んだ。道のり${Math.round(L)}m、${eta}分で着いた。${h.carry ? '獲物を積んで帰れる' : '乗って帰れる'}`, 3); logEv(`軽トラを呼んだ（道のり${Math.round(L)}m・${eta}分）`);
+}
+function updateTruck(dt) {
+  const T = S.truck, h = S.h, b = $('bTruck');
+  if (T && T.st === 'drive') {
+    let step = TRUCK_SPEED * dt;
+    while (step > 0 && T.k < T.route.length - 1) { const [nx, ny] = T.route[T.k + 1], dx = nx - T.x, dy = ny - T.y, L = Math.hypot(dx, dy); if (L <= step) { T.x = nx; T.y = ny; T.k++; step -= L; } else { T.x += dx / L * step; T.y += dy / L * step; step = 0; } if (L > 0.01) { const ta = Math.atan2(dy, dx); T.ang += Math.atan2(Math.sin(ta - T.ang), Math.cos(ta - T.ang)) * Math.min(1, dt * 6); } }
+    // エンジン音：半径60m以内の獣は警戒が1段上がる（1台につき1回）
+    T.noiseT -= dt; if (T.noiseT <= 0) { T.noiseT = 0.8; S.rings.push({ x: T.x, y: T.y, R: 60, t: 0, k: 'engine' }); for (const a of S.animals) { if (a.st === 'down' || a.st === 'trapped' || a.fly || T.hit.has(a)) continue; if (Math.hypot(a.x - T.x, a.y - T.y) < 60) { T.hit.add(a); a.alert += 1; a.threat = { x: T.x, y: T.y }; } } }
+    if (T.k >= T.route.length - 1) { T.st = 'park'; toast(`軽トラが着いた。${h.carry ? '獲物を積んで帰れる' : '乗って帰れる'}`, 2.6); }
+  }
+  // ボタン：山道の近くなら「呼ぶ」、停まった軽トラの近くなら「積んで帰る」
+  let show = false;
+  if (!S.over && !S.dress && Math.hypot(h.x - HUT.x, h.y - HUT.y) > 30) {
+    if (T && T.st === 'park' && Math.hypot(h.x - T.x, h.y - T.y) < 6) { b.textContent = h.carry ? '積んで帰る' : '乗って帰る'; b.dataset.k = 'ride'; show = true; }
+    else if (!(T && T.st === 'drive')) { if (!ROAD) buildRoad(); if (roadCellNear(h.x, h.y, 6) >= 0) { b.textContent = '軽トラを呼ぶ'; b.dataset.k = 'call'; show = true; } }
+  }
+  b.classList.toggle('show', show);
+}
+$('bTruck').onclick = () => {
+  if (!S || S.over) return; const b = $('bTruck');
+  if (b.dataset.k === 'ride') { S.byTruck = true; if (S.h.carry) logEv(`${S.h.carry.name}を軽トラに積んだ`); logEv('軽トラで小屋へ帰った'); enterBase(); }
+  else callTruck();
+};
+// ---------- 現場処理（放血・内臓出し）----------
+// 数値は初期値（指示書 09）：処理時間 小物10・鹿/イノブタ20・猪/熊30分、運搬 速度×0.8・体力×1.25
+const BIG = { boar: 1, deer: 1, bear: 1 };
+function dressMin(a) { return a.look === 'inobuta' || a.sp === 'deer' ? 20 : a.sp === 'boar' || a.sp === 'bear' ? 30 : 10; }
+// ボタンを押すと処理はすぐ終わり、ゲーム内の時計だけ処理時間ぶん進む
+function passMinutes(mins) {
+  S.min += mins; S.h.hp -= 0.035 * mins * (G.buff === 'warm' ? 0.65 : 1);
+  const wk = warmNow() ? 1.5 : 1;
+  for (const o of S.animals) if (o.st === 'down' && !o.dressed) o.age = (o.age || 0) + mins * wk;
+  if (S.h.carry && !S.h.carry.dressed) S.h.carry.age = (S.h.carry.age || 0) + mins * wk;
+}
+function startDress(a) {
+  const mins = dressMin(a);
+  S.h.tx = null; S.h.onArrive = null; if (S.aim) S.aim = null; S.h.face = Math.atan2(a.y - S.h.y, a.x - S.h.x);
+  // 処理中の音と血の匂い：近くの獣ほど強く気づく（45m以内）
+  S.rings.push({ x: a.x, y: a.y, R: 45, t: 0, k: 'stalk' });
+  for (const o of S.animals) { if (o === a || o.st === 'down' || o.st === 'trapped' || o.fly) continue; const dd = Math.hypot(o.x - a.x, o.y - a.y); if (dd < 45) { o.alert += 3 * (1 - dd / 45) + 0.3; o.threat = { x: a.x, y: a.y }; } }
+  for (let i = 0; i < 8; i++) S.scent.push({ x: a.x + (rnd() - 0.5) * 2, y: a.y + (rnd() - 0.5) * 2, age: 0, j: rnd() * TAU, blood: true });
+  passMinutes(mins); a.dressed = true;
+  S.guts.push({ x: a.x + Math.cos(a.face + 1.6) * 1.2, y: a.y + Math.sin(a.face + 1.6) * 1.2, rot: rnd() * TAU });
+  for (let i = 0; i < 6; i++) S.blood.push({ x: a.x + (rnd() - 0.5) * 2.4, y: a.y + (rnd() - 0.5) * 2.4, t: S.min, dir: rnd() * TAU, seen: 1, rot: rnd() * TAU, smear: rnd() < 0.5 });
+  logEv(`${a.name}の内臓をその場で出した（現場処理をした）`);
+  carryUp(a, true, mins);
+}
+function carryUp(a, dressed, mins) {
+  S.h.carry = a; S.animals.splice(S.animals.indexOf(a), 1);
+  if (!dressed && BIG[a.sp]) logEv(`${a.name}を処理せずに運んだ（現場処理をしなかった）`);
+  const how = a.sp === 'boar' ? '背負った' : '引きずって運ぶ';
+  toast(`${mins ? `${mins}分かけて内臓を出した。` : ''}${a.name}を${how}。${dressed ? '軽くなった。' : '重い。肉が傷む前に運ぼう。'}<br>小屋へ帰るか、山道まで出て軽トラを呼ぶ`, 3.4);
+}
+// 鮮度：処理しない大物は60分を超えると減り始め、120分で半量（気温が高い条件では1.5倍で進む）
+function warmNow() { const hr = S.min / 60; return (hr >= 10 && hr < 15) || G.date[1] === 11; }
+function freshK(a) {
+  if (a.dressed || !BIG[a.sp]) return 1;
+  const t = a.age || 0;
+  return t <= 60 ? 1 : t <= 120 ? 1 - 0.5 * (t - 60) / 60 : Math.max(0.25, 0.5 - 0.25 * (t - 120) / 60);
 }
 
 // ---------- 視界 ----------
@@ -411,6 +519,7 @@ function think(a, dt, pre) {
       const rng = (S.prone ? s.sight[2] : moving ? s.sight[0] : s.sight[1]) * (sightRange() / (S.prone ? 30 : 60)) * (a.learned ? 1.4 : 1);
       if (d < rng && angDiff(Math.atan2(h.y - a.y, h.x - a.x), a.face) < s.fov / 2 && losClear(a.x, a.y, h.x, h.y, S.prone)) { a.alert += (moving ? (S.gait === 'walk' ? 0.55 : 0.25) : 0.1) * (1.15 - d / rng); a.threat = { x: h.x, y: h.y }; }
       if (s.smell) for (const p of S.scent) { if (Math.abs(p.x - a.x) < s.smell && Math.abs(p.y - a.y) < s.smell && Math.hypot(p.x - a.x, p.y - a.y) < s.smell) { a.alert += 0.9 * (1 - p.age / 100); a.threat = { x: h.x, y: h.y }; a.smelled = 2; break; } }
+      for (const g of S.guts) { const gd = Math.hypot(g.x - a.x, g.y - a.y); if (gd < 35) { a.alert += 0.25 * (1 - gd / 35); if (!a.threat) a.threat = { x: g.x, y: g.y }; } }
       if (a.sp === 'pheasant' && d < (S.prone ? 3 : S.gait === 'walk' ? 11 : 6)) a.alert = 3;
       a.alert = Math.max(0, a.alert - 0.05); a.smelled = Math.max(0, (a.smelled || 0) - 0.25);
     }
@@ -499,7 +608,7 @@ function fire() {
   else { toast('外した', 1.6); logEv(`${a.name}を撃って外した`); }
 }
 function kill(a) {
-  a.st = 'down'; a.fly = null; a.tx = null;
+  a.st = 'down'; a.fly = null; a.tx = null; a.age = 0; a.dressed = false;
   if (a.trap) { a.trap.caught = null; a.trap = null; }
   G.pop = G.pop.filter(p => p.id !== a.pid); dexAdd(a, 'taken'); logEv(`${a.name}を仕留めた`);
   if (a.sp === 'pheasant') S.feathers.push({ x: a.x, y: a.y, rot: rnd() * TAU });
@@ -519,12 +628,13 @@ function update(dt) {
   if (h.read > 0) h.read -= dt;
   h.moving = false;
   const mag = stick ? Math.hypot(stick.x, stick.y) : 0;
-  if (stick && mag > 0.18) {
+  if (S.dress) { /* 処理中は動けない */ }
+  else if (stick && mag > 0.18) {
     if (S.bino) h.face = Math.atan2(stick.y, stick.x);
     else if (S.prone) { if (!S.proneWarn) { S.proneWarn = 1; toast('伏せたままでは動けない。「起きる」を押す', 1.8); } }
     else if (!S.aim) { h.tx = null; h.onArrive = null; stepHunter(Math.atan2(stick.y, stick.x), Math.min(1, (mag - 0.18) / 0.62), dt, false); }
   } else S.proneWarn = 0;
-  if (h.tx != null && !S.prone && !S.bino && !S.aim) {
+  if (h.tx != null && !S.prone && !S.bino && !S.aim && !S.dress) {
     const dx = h.tx - h.x, dy = h.ty - h.y, L = Math.hypot(dx, dy);
     if (L < 0.3) { h.tx = null; const cb = h.onArrive; h.onArrive = null; if (cb) cb(); }
     else stepHunter(Math.atan2(dy, dx), 1, dt, L);
@@ -533,8 +643,12 @@ function update(dt) {
   // 体力：歩くほど、夜ほど減る
   const gm = dt * 0.9, hr = S.min / 60;
   let drain = 0.035 + (h.moving ? (S.gait === 'walk' ? 0.05 : 0.03) : 0);
-  if (h.carry) drain *= 1.6; if (hr >= 17.5) drain += 0.25; if (G.buff === 'warm') drain *= 0.65;
+  if (h.carry) drain *= h.carry.dressed ? 1.25 : 1.6; if (hr >= 17.5) drain += 0.25; if (G.buff === 'warm') drain *= 0.65;
   h.hp -= drain * gm;
+  const wk = warmNow() ? 1.5 : 1;
+  for (const a of S.animals) if (a.st === 'down' && !a.dressed) a.age = (a.age || 0) + gm * wk;
+  if (h.carry && !h.carry.dressed) h.carry.age = (h.carry.age || 0) + gm * wk;
+  updateTruck(dt);
   if (hr >= 16.6 && !S.duskT) { S.duskT = 1; toast('日が傾いてきた。帰り道を考える頃', 3); }
   if (hr >= 17.5 && S.duskT === 1) { S.duskT = 2; toast('<b>暗くなった</b>。山の夜は体力を奪う。小屋へ急げ', 3.4); logEv('日没後も山にいた'); }
   if (!G.stipend && Math.hypot(h.x - HUT.x, h.y - HUT.y) > 30) { G.stipend = true; G.money += 6000; toast('活動費 6,000円が支給された', 2.4); logEv('活動費 6,000円を受け取った'); }
@@ -568,7 +682,7 @@ function update(dt) {
 }
 function stepHunter(ang, power, dt, maxL) {
   const h = S.h;
-  let sp = (S.gait === 'walk' ? 3.4 : 1.1) * (h.carry ? 0.65 : 1) * power;
+  let sp = (S.gait === 'walk' ? 3.4 : 1.1) * (h.carry ? (h.carry.dressed ? 0.8 : 0.65) : 1) * power;
   if (WD.inBamboo(h.x, h.y)) sp *= 0.5; else if (WD.inBush(h.x, h.y)) sp *= 0.7;
   h.face = ang; h.anim += dt * power; const st = maxL ? Math.min(maxL, sp * dt) : sp * dt, nx = h.x + Math.cos(ang) * st, ny = h.y + Math.sin(ang) * st;
   if (!solidAt(nx, ny)) { h.x = nx; h.y = ny; }
@@ -635,6 +749,8 @@ function draw() {
   for (const p of S.prints) { if (p.seen <= 0 || !inV(p.x, p.y, 2)) continue; c.globalAlpha = Math.max(0.35, 0.95 - (S.min - p.t) / 400); spr(c, SP[p.sp].tr, p.x, p.y, p.sp === 'pheasant' ? 1.4 : 2.2, p.dir + Math.PI / 2); }
   c.globalAlpha = 1;
   for (const b of S.blood) if (b.seen > 0 && inV(b.x, b.y, 1)) spr(c, b.smear ? 'blood_smear' : 'blood_drops', b.x, b.y, 0.9, b.rot);
+  for (const g of S.guts) if (inV(g.x, g.y, 2)) { c.save(); c.translate(g.x, g.y); c.rotate(g.rot); c.fillStyle = 'rgba(92,18,20,.85)'; c.beginPath(); c.ellipse(0, 0, 0.9, 0.55, 0, 0, TAU); c.fill(); c.fillStyle = 'rgba(150,60,70,.9)'; c.beginPath(); c.ellipse(0.25, -0.1, 0.42, 0.26, 0.4, 0, TAU); c.fill(); c.restore(); }
+  if (S.truck && inV(S.truck.x, S.truck.y, 5)) { const T = S.truck, im = SPR.truck; c.save(); c.translate(T.x, T.y); c.rotate(T.ang - Math.PI / 2); c.drawImage(im, -1.7, -3, 3.4, 6); c.restore(); }
   for (const f of S.feathers) if (inV(f.x, f.y, 1)) spr(c, 'feathers', f.x, f.y, 1.2, f.rot);
   // ススキ（伏せていない時は猟師より下）
   const drawGrass = () => { for (const g of WD.grass) if (inV(g.x, g.y, g.r * 1.4)) spr(c, g.spr, g.x, g.y, g.r * 1.9, g.rot); };
@@ -656,7 +772,7 @@ function draw() {
   c.setTransform(DPR * z, 0, 0, DPR * z, DPR * ox, DPR * oy);
   if (FOG.over) canopy();
   for (const p of S.scent) { const k = 1 - p.age / 100; c.fillStyle = `rgba(255,248,225,${0.26 * k})`; c.beginPath(); c.arc(p.x, p.y, 0.5 + p.age * 0.045, 0, TAU); c.fill(); }
-  for (const r of S.rings) { const k = r.t / (r.k === 'shot' ? 1.4 : 0.8); c.strokeStyle = r.k === 'shot' ? `rgba(255,205,120,${0.8 * (1 - k)})` : `rgba(150,210,255,${0.6 * (1 - k)})`; c.lineWidth = (r.k === 'shot' ? 3 : 1.6) / z; c.beginPath(); c.arc(r.x, r.y, r.R * Math.min(1, k * 1.4), 0, TAU); c.stroke(); }
+  for (const r of S.rings) { const k = r.t / (r.k === 'shot' ? 1.4 : 0.8); c.strokeStyle = r.k === 'shot' ? `rgba(255,205,120,${0.8 * (1 - k)})` : r.k === 'engine' ? `rgba(225,200,160,${0.45 * (1 - k)})` : `rgba(150,210,255,${0.6 * (1 - k)})`; c.lineWidth = (r.k === 'shot' ? 3 : 1.6) / z; c.beginPath(); c.arc(r.x, r.y, r.R * Math.min(1, k * 1.4), 0, TAU); c.stroke(); }
   for (const r of S.ripples) {
     if (isVisible(r.x, r.y) && r.k !== 'flush') continue;
     const hear = r.k === 'bark' ? 260 : r.k === 'flee' ? 150 : r.k === 'flush' ? 200 : r.k === 'step' ? 55 : 40, d = Math.hypot(r.x - S.h.x, r.y - S.h.y); if (d > hear) continue;
@@ -833,7 +949,12 @@ function release(a) {
 function enterBase() {
   if (!S || S.over) return; S.over = true; closeMap(); if (stick) stickEnd(); $('bHut').classList.remove('show');
   const h = S.h, msg = [];
-  if (h.carry) { const a = h.carry, k = a.sp; G.meat[k] += PORTION[k]; msg.push(`${a.name}を解体し、${MEATN[k]}${PORTION[k]}人前を取った`); logEv(`${a.name}を持ち帰った`); h.carry = null; }
+  if (h.carry) {
+    const a = h.carry, k = a.sp, fk = freshK(a), n = Math.max(1, Math.round(PORTION[k] * fk));
+    G.meat[k] += n;
+    msg.push(`${a.name}を解体し、${MEATN[k]}${n}人前を取った${fk < 1 ? `（内臓を出さずに${Math.round(a.age)}分。肉が傷んで${PORTION[k] - n}人前ぶん減った）` : a.dressed ? '（現場で処理したので満量）' : ''}`);
+    logEv(`${a.name}を${S.byTruck ? '軽トラで' : ''}持ち帰った${fk < 1 ? `。肉が傷んで${n}人前に減った` : ''}`); h.carry = null;
+  }
   if (S.bag) { G.meat.pheasant += S.bag; msg.push(`キジ${S.bag}羽を処理した`); }
   for (const t of G.traps) { if (t.caught) continue; const ev = { n: 0, sp: {} }; for (const p of S.prints) if (p.sp !== 'pheasant' && Math.hypot(p.x - t.x, p.y - t.y) < 5) { ev.n++; ev.sp[p.sp] = (ev.sp[p.sp] || 0) + 1; } ev.near = WD.WALLOWS.some(([x, y]) => Math.hypot(x - t.x, y - t.y) < 14) || WD.SIGNS.some(s2 => Math.hypot(s2.x - t.x, s2.y - t.y) < 12); t.ev = ev; }
   G.hp = Math.max(1, Math.round(h.hp));
@@ -963,6 +1084,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize();
-window.__WH = { FOG, resize, kill: a => kill(a), wound: a => wound(a), get S() { return S; }, get G() { return G; }, newGame, sleep, enterBase, startDay, save, loadSave, update, draw, fire, tap, castRays, isVisible, toWorld, SP, downAt, upAt, get ready() { return isReady; } };
+window.__WH = { road: () => ROAD, callTruck, freshK, startDress, carryUp, pickUp, buildRoad, roadCellNear, FOG, resize, kill: a => kill(a), wound: a => wound(a), get S() { return S; }, get G() { return G; }, newGame, sleep, enterBase, startDay, save, loadSave, update, draw, fire, tap, castRays, isVisible, toWorld, SP, downAt, upAt, get ready() { return isReady; } };
 requestAnimationFrame(frame);
 })();
