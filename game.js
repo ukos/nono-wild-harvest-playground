@@ -13,7 +13,7 @@ const SZ = 2.8; // 人と獣は実寸の2.4倍で描く（照準と当たり判�
 
 // ---------- 素材の読み込み ----------
 const SPR = {}, TEX = {};
-const sprNames = ['h_stand', 'h_walkA', 'h_walkB', 'h_stalk', 'h_prone', 'h_aim', 'h_track', 'h_trap', 'h_carry',
+const sprNames = ['hw_front', 'hw_side', 'hw_back', 'hf_stand', 'hf_stalk', 'hf_aim', 'hf_carry', 'hs_stand', 'hs_stalk', 'hs_aim', 'hs_carry', 'h_stand', 'h_walkA', 'h_walkB', 'h_stalk', 'h_prone', 'h_aim', 'h_track', 'h_trap', 'h_carry',
   ...['boar', 'inobuta'].flatMap(a => ['stand', 'walkA', 'walkB', 'run', 'root', 'rest', 'dead'].map(p => a + '_' + p)),
   ...['stag', 'doe'].flatMap(a => ['graze', 'walkA', 'walkB', 'run', 'alert', 'rest', 'dead'].map(p => a + '_' + p)),
   'pheasant_ground', 'pheasant_flyA', 'pheasant_flyB', 'pheasant_dead', 'feathers',
@@ -718,27 +718,43 @@ function drawAnimal(c, a) {
   const k = L / Math.max(im.width, im.height); c.shadowColor = 'rgba(255,244,214,.9)'; c.shadowBlur = 7; c.drawImage(im, -im.width * k / 2, -im.height * k / 2, im.width * k, im.height * k);
   c.restore();
 }
-function hunterSprite() {
-  const h = S.h;
-  if (h.carry && !S.loaded && h.carry.sp === 'boar') return 'h_carry';
-  if (S.prone) return 'h_prone';
-  if (S.aim && S.aim.a) return S.gait === 'stalk' ? 'h_stalk' : 'h_aim';
-  if (h.trapT > 0) return 'h_trap';
-  if (h.read > 0) return 'h_track';
-  if (h.moving && !S.bino) return S.gait === 'stalk' ? 'h_stalk' : (Math.floor(h.anim * 3.4) % 2 ? 'h_walkA' : 'h_walkB');
-  if (S.bino) return 'h_aim';
-  return S.gait === 'stalk' ? 'h_stalk' : 'h_stand';
+// 猟師の絵：向き（上=後ろ姿、下=前向き、左右=横向き。右は左向きを反転）と姿勢で選ぶ
+// 歩きは動画から取ったコマの帯（hw_*）。n=コマ数、cw/ch=1コマの大きさ、ax=胴の中心、fy=足元（px）
+const HMETA = {"hw_front": {"n": 14, "cw": 125, "ch": 292, "ax": 65.1, "fy": 282.0, "bh": 270.0}, "hw_side": {"n": 18, "cw": 170, "ch": 281, "ax": 69.2, "fy": 277.0, "bh": 270.5}, "hw_back": {"n": 16, "cw": 119, "ch": 287, "ax": 51.4, "fy": 275.5, "bh": 270.0}, "hf_stand": {"n": 1, "cw": 115, "ch": 284, "ax": 60.9, "fy": 283.2, "bh": 270.0}, "hf_stalk": {"n": 1, "cw": 135, "ch": 243, "ax": 56.8, "fy": 242.0, "bh": 240.4}, "hf_aim": {"n": 1, "cw": 117, "ch": 268, "ax": 58.2, "fy": 267.4, "bh": 265.7}, "hf_carry": {"n": 1, "cw": 141, "ch": 280, "ax": 63.2, "fy": 279.2, "bh": 260.8}, "hs_stand": {"n": 1, "cw": 96, "ch": 274, "ax": 32.4, "fy": 272.5, "bh": 270.0}, "hs_stalk": {"n": 1, "cw": 165, "ch": 225, "ax": 96.6, "fy": 224.2, "bh": 222.8}, "hs_aim": {"n": 1, "cw": 200, "ch": 268, "ax": 140.7, "fy": 266.8, "bh": 264.4}, "hs_carry": {"n": 1, "cw": 136, "ch": 277, "ax": 54.9, "fy": 276.3, "bh": 260.5}};
+function hDir(f) { const cs = Math.cos(f), sn = Math.sin(f); if (Math.abs(cs) > 0.6) return cs > 0 ? 'R' : 'L'; return sn > 0 ? 'D' : 'U'; }
+function hunterPose() {
+  const h = S.h, d = hDir(h.face), fam = d === 'U' ? 'h' : d === 'D' ? 'hf' : 'hs', walk = d === 'U' ? 'hw_back' : d === 'D' ? 'hw_front' : 'hw_side';
+  const pick = k => fam === 'h' ? 'h_' + k : fam + '_' + k;
+  let name;
+  if (h.carry && !S.loaded && h.carry.sp === 'boar') name = pick('carry');
+  else if (S.prone) name = 'h_prone';
+  else if (S.aim && S.aim.a) name = S.gait === 'stalk' ? pick('stalk') : pick('aim');
+  else if (h.trapT > 0) name = 'h_trap';
+  else if (h.read > 0) name = 'h_track';
+  else if (S.bino) name = pick('aim');
+  else if (h.moving) name = S.gait === 'stalk' ? pick('stalk') : walk;
+  else name = S.gait === 'stalk' ? pick('stalk') : fam === 'h' ? 'hw_back' : pick('stand');
+  // 後ろ向きの立ち姿は、歩きの絵の脚がそろったコマ（0）を使って絵柄をそろえる
+  const m = HMETA[name], frame = m && m.n > 1 && h.moving ? Math.floor(h.anim * 13) % m.n : 0;
+  return { name, frame, flip: d === 'R' && name.startsWith('h') && !name.startsWith('h_') };
 }
 function drawHunter(c) {
   const h = S.h;
   if (h.carry && !S.loaded && h.carry.sp === 'deer') { const back = h.face + Math.PI; c.save(); c.translate(h.x + Math.cos(back) * 2.6, h.y + Math.sin(back) * 2.6); c.rotate(h.face + (Math.cos(h.face) < 0 ? Math.PI : 0)); const im = SPR[h.carry.look + '_dead'], k = SP.deer.len * SZ / Math.max(im.width, im.height); c.drawImage(im, -im.width * k / 2, -im.height * k / 2, im.width * k, im.height * k); c.restore(); }
-  const im = SPR[hunterSprite()], H = (S.prone ? 1.15 : 1.0) * SZ, f = h.face;
+  const P = hunterPose(), im = SPR[P.name], f = h.face;
   c.save(); c.translate(h.x, h.y);
   c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(0.15, 0.25, 0.85, 0.55, 0, 0, TAU); c.fill();
-  // 向きは足元の矢印で示す（絵は斜め後ろ上から見た全身なので、寝て見えないよう立てたまま少しだけ傾ける）
+  // 足元の矢印で細かい向きを補う
   c.save(); c.rotate(f); c.fillStyle = 'rgba(255,240,200,.85)'; c.beginPath(); c.moveTo(1.55, 0); c.lineTo(1.05, -0.38); c.lineTo(1.15, 0); c.lineTo(1.05, 0.38); c.closePath(); c.fill(); c.restore();
-  c.rotate(0.32 * Math.cos(f) * (S.prone ? 0.5 : 1));
-  const k = H / im.height; c.drawImage(im, -im.width * k / 2, -im.height * k * 0.62, im.width * k, im.height * k);
+  const m = HMETA[P.name];
+  if (!m) { // 後ろ姿の静止画（高さ300pxの絵、立ち姿の体の高さ292px）
+    const H = (S.prone ? 1.15 : 1.0) * SZ, k = H / im.height;
+    c.drawImage(im, -im.width * k / 2, -im.height * k * 0.62, im.width * k, im.height * k);
+  } else { // 新しい絵：立ち姿の体の高さ270pxを、後ろ姿と同じ大きさに合わせる。足元をそろえる
+    const k = SZ / 300 * 292 / 270, foot = 111 * SZ / 300;
+    if (P.flip) c.scale(-1, 1);
+    c.drawImage(im, P.frame * m.cw, 0, m.cw, m.ch, -m.ax * k, foot - m.fy * k, m.cw * k, m.ch * k);
+  }
   c.restore();
 }
 function draw() {
@@ -1091,6 +1107,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize();
-window.__WH = { road: () => ROAD, callTruck, freshK, startDress, carryUp, pickUp, buildRoad, roadCellNear, FOG, resize, kill: a => kill(a), wound: a => wound(a), get S() { return S; }, get G() { return G; }, newGame, sleep, enterBase, startDay, save, loadSave, update, draw, fire, tap, castRays, isVisible, toWorld, SP, downAt, upAt, get ready() { return isReady; } };
+window.__WH = { drawHunter, hunterPose, road: () => ROAD, callTruck, freshK, startDress, carryUp, pickUp, buildRoad, roadCellNear, FOG, resize, kill: a => kill(a), wound: a => wound(a), get S() { return S; }, get G() { return G; }, newGame, sleep, enterBase, startDay, save, loadSave, update, draw, fire, tap, castRays, isVisible, toWorld, SP, downAt, upAt, get ready() { return isReady; } };
 requestAnimationFrame(frame);
 })();
