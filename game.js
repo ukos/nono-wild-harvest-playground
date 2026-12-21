@@ -13,7 +13,7 @@ const SZ = 2.8; // 人と獣は実寸の2.4倍で描く（照準と当たり判�
 
 // ---------- 素材の読み込み ----------
 const SPR = {}, TEX = {};
-const sprNames = ['hw_front', 'hw_side', 'hw_back', 'hf_stand', 'hf_stalk', 'hf_aim', 'hf_carry', 'hs_stand', 'hs_stalk', 'hs_aim', 'hs_carry', 'h_stand', 'h_walkA', 'h_walkB', 'h_stalk', 'h_prone', 'h_aim', 'h_track', 'h_trap', 'h_carry',
+const sprNames = ['hw_front', 'hw_side', 'hw_back', 'hf_stand', 'hf_stalk', 'hf_aim', 'hf_carry', 'hs_stand', 'hs_stalk', 'hs_aim', 'hs_carry', 'hf_track', 'hf_trap', 'hs_track', 'hs_trap', 'hb_stalk', 'hb_aim', 'hb_carry', 'hb_track', 'hb_trap', 'h_stand', 'h_walkA', 'h_walkB', 'h_stalk', 'h_prone', 'h_aim', 'h_track', 'h_trap', 'h_carry',
   ...['boar', 'inobuta'].flatMap(a => ['stand', 'walkA', 'walkB', 'run', 'root', 'rest', 'dead'].map(p => a + '_' + p)),
   ...['stag', 'doe'].flatMap(a => ['graze', 'walkA', 'walkB', 'run', 'alert', 'rest', 'dead'].map(p => a + '_' + p)),
   'pheasant_ground', 'pheasant_flyA', 'pheasant_flyB', 'pheasant_dead', 'feathers',
@@ -720,20 +720,20 @@ function drawAnimal(c, a) {
 }
 // 猟師の絵：向き（上=後ろ姿、下=前向き、左右=横向き。右は左向きを反転）と姿勢で選ぶ
 // 歩きは動画から取ったコマの帯（hw_*）。n=コマ数、cw/ch=1コマの大きさ、ax=胴の中心、fy=足元（px）
-const HMETA = {"hw_front": {"n": 14, "cw": 125, "ch": 292, "ax": 65.1, "fy": 282.0, "bh": 270.0}, "hw_side": {"n": 18, "cw": 170, "ch": 281, "ax": 69.2, "fy": 277.0, "bh": 270.5}, "hw_back": {"n": 16, "cw": 119, "ch": 287, "ax": 51.4, "fy": 275.5, "bh": 270.0}, "hf_stand": {"n": 1, "cw": 115, "ch": 284, "ax": 60.9, "fy": 283.2, "bh": 270.0}, "hf_stalk": {"n": 1, "cw": 135, "ch": 243, "ax": 56.8, "fy": 242.0, "bh": 240.4}, "hf_aim": {"n": 1, "cw": 117, "ch": 268, "ax": 58.2, "fy": 267.4, "bh": 265.7}, "hf_carry": {"n": 1, "cw": 141, "ch": 280, "ax": 63.2, "fy": 279.2, "bh": 260.8}, "hs_stand": {"n": 1, "cw": 96, "ch": 274, "ax": 32.4, "fy": 272.5, "bh": 270.0}, "hs_stalk": {"n": 1, "cw": 165, "ch": 225, "ax": 96.6, "fy": 224.2, "bh": 222.8}, "hs_aim": {"n": 1, "cw": 200, "ch": 268, "ax": 140.7, "fy": 266.8, "bh": 264.4}, "hs_carry": {"n": 1, "cw": 136, "ch": 277, "ax": 54.9, "fy": 276.3, "bh": 260.5}};
+const HMETA = {"hw_front": {"n": 14, "cw": 125, "ch": 292, "ax": 65.1, "fy": 282.0, "bh": 270.0}, "hw_side": {"n": 18, "cw": 170, "ch": 281, "ax": 69.2, "fy": 277.0, "bh": 270.5}, "hw_back": {"n": 16, "cw": 119, "ch": 287, "ax": 51.4, "fy": 275.5, "bh": 270.0}, "hf_stand": {"n": 1, "cw": 115, "ch": 284, "ax": 60.9, "fy": 283.2, "bh": 270.0}, "hf_stalk": {"n": 1, "cw": 135, "ch": 243, "ax": 56.8, "fy": 242.0, "bh": 240.4}, "hf_aim": {"n": 1, "cw": 117, "ch": 268, "ax": 58.2, "fy": 267.4, "bh": 265.7}, "hf_carry": {"n": 1, "cw": 141, "ch": 280, "ax": 63.2, "fy": 279.2, "bh": 260.8}, "hs_stand": {"n": 1, "cw": 96, "ch": 274, "ax": 32.4, "fy": 272.5, "bh": 270.0}, "hs_stalk": {"n": 1, "cw": 165, "ch": 225, "ax": 96.6, "fy": 224.2, "bh": 222.8}, "hs_aim": {"n": 1, "cw": 200, "ch": 268, "ax": 140.7, "fy": 266.8, "bh": 264.4}, "hs_carry": {"n": 1, "cw": 136, "ch": 277, "ax": 54.9, "fy": 276.3, "bh": 260.5}, "hb_stalk": {"n": 1, "cw": 176, "ch": 240, "ax": 75.2, "fy": 238.5, "bh": 237.0}, "hb_aim": {"n": 1, "cw": 156, "ch": 281, "ax": 58.8, "fy": 280.0, "bh": 265.8}, "hb_carry": {"n": 1, "cw": 160, "ch": 281, "ax": 65.4, "fy": 279.7, "bh": 212.4}, "hb_track": {"n": 1, "cw": 165, "ch": 188, "ax": 93.9, "fy": 186.7, "bh": 184.9}, "hb_trap": {"n": 1, "cw": 176, "ch": 218, "ax": 51.5, "fy": 216.7, "bh": 214.9}, "hf_track": {"n": 1, "cw": 130, "ch": 200, "ax": 71.8, "fy": 199.5, "bh": 184.2}, "hf_trap": {"n": 1, "cw": 162, "ch": 193, "ax": 52.0, "fy": 192.0, "bh": 190.7}, "hs_track": {"n": 1, "cw": 136, "ch": 212, "ax": 61.6, "fy": 211.9, "bh": 191.1}, "hs_trap": {"n": 1, "cw": 167, "ch": 187, "ax": 74.8, "fy": 185.7, "bh": 184.3}};
 function hDir(f) { const cs = Math.cos(f), sn = Math.sin(f); if (Math.abs(cs) > 0.6) return cs > 0 ? 'R' : 'L'; return sn > 0 ? 'D' : 'U'; }
 function hunterPose() {
-  const h = S.h, d = hDir(h.face), fam = d === 'U' ? 'h' : d === 'D' ? 'hf' : 'hs', walk = d === 'U' ? 'hw_back' : d === 'D' ? 'hw_front' : 'hw_side';
-  const pick = k => fam === 'h' ? 'h_' + k : fam + '_' + k;
+  const h = S.h, d = hDir(h.face), fam = d === 'U' ? 'hb' : d === 'D' ? 'hf' : 'hs', walk = d === 'U' ? 'hw_back' : d === 'D' ? 'hw_front' : 'hw_side';
+  const pick = k => fam + '_' + k;
   let name;
   if (h.carry && !S.loaded && h.carry.sp === 'boar') name = pick('carry');
   else if (S.prone) name = 'h_prone';
   else if (S.aim && S.aim.a) name = S.gait === 'stalk' ? pick('stalk') : pick('aim');
-  else if (h.trapT > 0) name = 'h_trap';
-  else if (h.read > 0) name = 'h_track';
+  else if (h.trapT > 0) name = pick('trap');
+  else if (h.read > 0) name = pick('track');
   else if (S.bino) name = pick('aim');
   else if (h.moving) name = S.gait === 'stalk' ? pick('stalk') : walk;
-  else name = S.gait === 'stalk' ? pick('stalk') : fam === 'h' ? 'hw_back' : pick('stand');
+  else name = S.gait === 'stalk' ? pick('stalk') : fam === 'hb' ? 'hw_back' : pick('stand');
   // 後ろ向きの立ち姿は、歩きの絵の脚がそろったコマ（0）を使って絵柄をそろえる
   const m = HMETA[name], frame = m && m.n > 1 && h.moving ? Math.floor(h.anim * 13) % m.n : 0;
   return { name, frame, flip: d === 'R' && name.startsWith('h') && !name.startsWith('h_') };
