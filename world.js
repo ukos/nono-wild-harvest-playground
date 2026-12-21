@@ -16,9 +16,13 @@ const TERR = {
   water: { noise: 0.7, track: 0, name: '沢' }, mud: { noise: 0.8, track: 1.0, name: '泥' }, path: { noise: 0.55, track: 0.4, name: '山道' },
   field: { noise: 0.8, track: 0.9, name: '畑' }, meadow: { noise: 1.3, track: 0.5, name: 'ススキ' }, grass: { noise: 0.9, track: 0.5, name: '草地' },
   cedar: { noise: 0.85, track: 0.6, name: '杉林' }, leaf: { noise: 1.45, track: 0.6, name: '落ち葉' },
-  gravel: { noise: 1.25, track: 0.15, name: '河原' }, ridge: { noise: 0.95, track: 0.3, name: '尾根' }, fir: { noise: 0.8, track: 0.6, name: 'モミの林' }, moss: { noise: 1.2, track: 0.7, name: 'ブナの林床' }
+  gravel: { noise: 1.25, track: 0.15, name: '河原' }, ridge: { noise: 0.95, track: 0.3, name: '尾根' }, fir: { noise: 0.8, track: 0.6, name: 'モミの林' }, moss: { noise: 1.2, track: 0.7, name: 'ブナの林床' },
+  // 北海道編：雪は足音を吸い、足跡がよく残る。固い雪（クラスト）と氷は音が立ち、跡が残りにくい
+  pasture: { noise: 0.85, track: 0.95, name: '雪の牧草地' }, powder: { noise: 0.6, track: 1.0, name: '深雪' }, crust: { noise: 1.3, track: 0.35, name: '固い雪' },
+  ice: { noise: 1.1, track: 0.1, name: '氷' }, marsh: { noise: 1.0, track: 0.85, name: '雪の湿原' }, gorge: { noise: 1.2, track: 0.3, name: '凍った岩場' },
+  conif: { noise: 0.75, track: 0.8, name: '針葉樹の林床' }, owater: { noise: 0.9, track: 0, name: '川' }
 };
-const AREA_NAME = { satoyama: '里山・畑際', sawa: '沢・谷筋', ridge: '尾根・雑木林', deep: '深山・藪' };
+const AREA_NAME = { satoyama: '里山・畑際', sawa: '沢・谷筋', ridge: '尾根・雑木林', deep: '深山・藪', pasture: '牧草地・農地際', conifer: '針葉樹林', wetland: '湿原・水辺', gorge: '凍った沢・渓谷', highland: '雪原・高地' };
 const NOHUT = { x: -9999, y: -9999, r: 0 };
 
 // ---- エリアごとの決まり（地形の形・木の種類・獣のねぐら・出入り口） ----
@@ -153,14 +157,135 @@ function defDeep() {
     EXITS: { bottom: { x: 282, to: 'ridge' } }
   };
 }
-const DEFS = { satoyama: defSatoyama, sawa: defSawa, ridge: defRidge, deep: defDeep };
+
+// ==== 北海道編：牧草地・農地際 → 針葉樹林 → 湿原・水辺 → 凍った沢・渓谷 → 雪原・高地 ====
+const HKBASE = { base: 'powder', bushSpr: R => 'sasa_snow', bambooSpr: R => R() < 0.7 ? 'sasa_snow' : 'todomatsu', groveName: '笹藪', grassSpr: R => 'yoshi', logOn: ['powder', 'conif', 'marsh', 'pasture'], logSpr: R => 'log_snow', thickConifer: true, conifers: ['ezomatsu', 'todomatsu'],
+  SIGNKINDS: [['ezoshika', ['bark_strip', 'deerbed']], ['higuma', ['dung_bear', 'dung_bear']]], pathName: '農道', hk: true };
+function trailBetween(x0, x1, seed, wig) { const r = rng(seed), pts = []; for (let y = 600; y >= 0; y -= 25) { const k = (600 - y) / 600; pts.push([x0 + (x1 - x0) * (k * k * (3 - 2 * k)) + (y > 15 && y < 585 ? (r() - 0.5) * wig : 0), y]); } return pts; }
+function defPasture() {
+  const roadN = [[200, 600], [200, 560], [196, 480], [204, 400], [198, 300], [205, 200], [200, 100], [200, 0]];
+  const PATHS = [roadN, [[198, 300], [120, 300], [40, 304], [0, 304]], [[204, 400], [300, 402], [400, 398]], [[205, 200], [320, 196]]];
+  // 防風林（カラマツの並木）の線
+  const BREAKS = [[[0, 450], [180, 452]], [[220, 520], [400, 520]], [[0, 160], [180, 158]], [[220, 300], [400, 300]], [[60, 40], [60, 280]], [[340, 30], [340, 180]]];
+  const nearBreak = (x, y) => BREAKS.some(b => polyDist(x, y, b) < 5);
+  function terrain(x, y) {
+    for (const p of PATHS) if (polyDist(x, y, p) < 1.8) return 'path';
+    if (nearBreak(x, y)) return 'powder';
+    if (fbm(x / 45 + 3, y / 45 + 8) > 0.63) return 'powder';
+    return 'pasture';
+  }
+  const r = rng(5199), bales = [], fences = [];
+  for (let i = 0; i < 200 && bales.length < 22; i++) { const x = 20 + r() * 360, y = 30 + r() * 500; if (terrain(x, y) !== 'pasture' || Math.hypot(x - 200, y - 585) < 40 || PATHS.some(p => polyDist(x, y, p) < 6)) continue; for (let k = 0; k < (r() < 0.4 ? 3 : 1); k++) bales.push({ x: x + k * 2.9, y: y + (r() - 0.5), r: 1.3, spr: 'haybale', rot: 0, fixedRot: true }); }
+  for (const [x0, x1, y] of [[150, 196, 360], [208, 260, 360], [150, 196, 250], [208, 290, 250], [208, 260, 460], [140, 196, 520]]) for (let x = x0; x < x1; x += 5.6) fences.push({ x: x + 2.8, y, len: 5.6, rot: 0, spr: 'fence', fixedRot: true });
+  return Object.assign({}, HKBASE, {
+    id: 'pasture', seed: 5101, streamX: () => -9999, PATHS, FIELDS: [], MEADOWS: [], HUT: { x: 200, y: 585, r: 14 }, WALLOWS: [], BAMBOO_GROVES: [[30, 520, 10], [370, 60, 11], [110, 230, 9]], terrain,
+    PROPS: [{ k: 'hut_hk', x: 186, y: 582, w: 10, h: 12.3, solid: true }, { k: 'truck_hk_empty', x: 212, y: 586, w: 3.2, h: 6.3, solid: true, truck: true }],
+    START: { x: 200, y: 566 },
+    treeMax: 1100, treeDens: (t, x, y) => nearBreak(x, y) ? 0.95 : t === 'powder' ? 0.22 : 0, treePick: (q, t, x, y) => nearBreak(x, y) ? (q < 0.75 ? 'karamatsu' : 'ezomatsu') : (q < 0.8 ? 'shirakaba' : 'ezomatsu'),
+    bushMax: 140, bushP: t => t === 'powder' ? 0.35 : 0.02,
+    rockMax: 0, rockYk: 1, rockP: () => 0, rockR: () => 1, rockSpr: () => 'rock_snowcap', fixedRocks: bales, fixedLogs: fences,
+    logMax: 6,
+    HOMES: { ezoshika: [[90, 230], [300, 140], [320, 380], [100, 380]], fox: [[120, 420], [330, 250]], raccoon: [[60, 530], [350, 560]], hare: [[40, 100], [370, 470]], eagle: [[60, 140]] },
+    EXITS: { top: { x: 200, to: 'conifer' } }
+  });
+}
+function defConifer() {
+  const trail = trailBetween(200, 120, 61, 40);
+  const PATHS = [trail];
+  function terrain(x, y) {
+    for (const p of PATHS) if (polyDist(x, y, p) < 1.2) return 'path';
+    if (fbm(x / 38 + 21, y / 38 + 5) > 0.64) return 'powder'; // 林の中の小さな開け
+    return 'conif';
+  }
+  return Object.assign({}, HKBASE, {
+    id: 'conifer', seed: 5202, streamX: () => -9999, PATHS, FIELDS: [], MEADOWS: [], HUT: NOHUT, PROPS: [], WALLOWS: [], BAMBOO_GROVES: [[330, 520, 12], [60, 380, 12], [300, 250, 11], [90, 120, 10], [230, 60, 9]], terrain, base: 'conif',
+    treeMax: 2600, treeDens: (t, x, y) => t === 'conif' ? 0.72 + 0.2 * fbm(x / 30, y / 30) : 0.12, treePick: (q, t) => t === 'powder' ? (q < 0.7 ? 'shirakaba' : 'todomatsu') : q < 0.55 ? 'ezomatsu' : q < 0.92 ? 'todomatsu' : 'shirakaba',
+    bushMax: 700, bushP: t => t === 'conif' ? 0.5 : 0.3,
+    rockMax: 60, rockYk: 1, rockP: () => 0.1, rockR: () => 1.4, rockSpr: () => 'rock_snowcap',
+    logMax: 30,
+    HOMES: { ezoshika: [[300, 430], [100, 250]], hare: [[150, 480], [320, 200], [70, 120]], tanuki: [[260, 320]], risu: [[200, 390], [110, 170], [300, 110]], owl: [[240, 210]] },
+    EXITS: { bottom: { x: 200, to: 'pasture' }, top: { x: 120, to: 'wetland' } }
+  });
+}
+function defWetland() {
+  const streamX = y => 230 + 70 * Math.sin(y / 120) + 18 * Math.sin(y / 41 + 1);
+  const trail = trailBetween(120, 300, 73, 30);
+  const PATHS = [trail];
+  // 川が全部凍っている所（渡れる）：山道が川を渡るあたり
+  const crossY = []; for (let y = 10; y < 590; y += 2) { const tx = trail.reduce((b, p) => Math.abs(p[1] - y) < Math.abs(b[1] - y) ? p : b)[0]; if (Math.abs(tx - streamX(y)) < 4) crossY.push(y); }
+  const frozen = y => crossY.some(c => Math.abs(c - y) < 16) || fbm(3.3, y / 40) < 0.36;
+  const MEADOWS = []; { const r = rng(5390); for (let i = 0; i < 26; i++) { const y = 20 + r() * 560, s = r() < 0.5 ? -1 : 1; MEADOWS.push([streamX(y) + s * (12 + r() * 30), y, 7 + r() * 8]); } }
+  function terrain(x, y) {
+    const ds = Math.abs(x - streamX(y)), w = 4.5 + 1.5 * Math.sin(y / 53);
+    for (const p of PATHS) if (ds > w + 3 && polyDist(x, y, p) < 1.2) return 'path';
+    if (ds < w) return frozen(y) ? 'ice' : 'owater';
+    if (ds < w + 3.5) return 'ice';
+    if (ds < 55 + 25 * fbm(x / 40, y / 40)) return 'marsh';
+    return 'powder';
+  }
+  return Object.assign({}, HKBASE, {
+    id: 'wetland', seed: 5303, streamX, PATHS, FIELDS: [], MEADOWS, grassOn: 'marsh', HUT: NOHUT, PROPS: [], WALLOWS: [], BAMBOO_GROVES: [[40, 420, 11], [360, 140, 11], [370, 470, 10]], terrain,
+    treeMax: 900, treeDens: (t, x, y) => t === 'marsh' ? 0.05 : t === 'powder' ? 0.45 : 0, treePick: (q, t) => t === 'marsh' ? 'yachihannoki' : q < 0.5 ? 'shirakaba' : q < 0.8 ? 'yachihannoki' : 'ezomatsu',
+    bushMax: 240, bushP: t => t === 'powder' ? 0.4 : t === 'marsh' ? 0.08 : 0,
+    rockMax: 0, rockYk: 1, rockP: () => 0, rockR: () => 1, rockSpr: () => 'rock_snowcap', fixedRocks: (() => { const o = [], r = rng(5311); for (let i = 0; i < 16; i++) { const y = 30 + r() * 540; o.push({ x: streamX(y) + (r() - 0.5) * 6, y, r: 1.1 + r() * 0.6, spr: 'iceslab', rot: r() * 6.28, low: true }); } return o; })(),
+    logMax: 12,
+    HOMES: { mallard: [[streamX(150), 150], [streamX(330), 330], [streamX(480), 480]], swan: [[streamX(250), 250], [streamX(420), 420]], eagle: [[streamX(400) + 34, 400]], fox: [[90, 300]], raccoon: [[330, 520]], tanuki: [[60, 460]], ezoshika: [[350, 200]] },
+    EXITS: { bottom: { x: 120, to: 'conifer' }, top: { x: 300, to: 'gorge' } }
+  });
+}
+function defGorge() {
+  const streamX = y => 200 + 45 * Math.sin(y / 90) + 12 * Math.sin(y / 27);
+  const trail = []; for (let y = 600; y >= 0; y -= 20) trail.push([streamX(y) + 9 + 3 * Math.sin(y / 17), y]); trail[0] = [300, 600]; trail.splice(1, 0, [280, 585], [streamX(560) + 9, 560]); trail[trail.length - 1] = [200, 0];
+  const PATHS = [trail];
+  const wallD = y => 26 + 8 * Math.sin(y / 37 + 2);
+  function terrain(x, y) {
+    const ds = Math.abs(x - streamX(y));
+    for (const p of PATHS) if (ds > 3 && polyDist(x, y, p) < 1.0) return 'path';
+    if (ds < 2.6) return fbm(x / 5, y / 5) > 0.68 ? 'owater' : 'ice';
+    if (ds < wallD(y)) return 'gorge';
+    return 'powder';
+  }
+  const walls = [], r = rng(5419);
+  for (let y = 4; y < 596; y += 3.2) for (const s of [-1, 1]) { const d = wallD(y) + r() * 3; if (y > 590 && s > 0) continue; if (y < 12 && s < 0 && Math.abs(streamX(y) - d - 200) < 16) continue; walls.push({ x: streamX(y) + s * d, y, r: 1.8 + r() * 1.6, spr: r() < 0.55 ? 'rock_ice' : 'rock_snowcap', rot: r() * 6.28 }); }
+  // 崖の切れ目（谷から外へ出られる所）
+  const gaps = [[150, -1], [420, 1], [300, -1]]; const W2 = walls.filter(w => !gaps.some(([gy, gs]) => Math.abs(w.y - gy) < 9 && Math.sign(w.x - streamX(w.y)) === gs));
+  return Object.assign({}, HKBASE, {
+    id: 'gorge', seed: 5404, streamX, PATHS, FIELDS: [], MEADOWS: [], HUT: NOHUT, PROPS: [], WALLOWS: [], BAMBOO_GROVES: [[60, 300, 10], [350, 480, 10], [340, 120, 9]], terrain,
+    treeMax: 1300, treeDens: (t, x, y) => t === 'powder' ? 0.55 : t === 'gorge' ? 0.04 : 0, treePick: q => q < 0.6 ? 'ezomatsu' : q < 0.85 ? 'todomatsu' : 'shirakaba',
+    bushMax: 300, bushP: t => t === 'powder' ? 0.4 : 0.05,
+    rockMax: 90, rockYk: 1, rockP: (x, y) => Math.abs(x - streamX(y)) < 20 ? 0.6 : 0.05, rockR: () => 1.2, rockSpr: R => R() < 0.6 ? 'rock_ice' : 'rock_snowcap', rockOnGravel: false, fixedRocks: W2,
+    logMax: 14,
+    HOMES: { tanuki: [[streamX(450) + 14, 450]], hare: [[60, 200], [340, 380]], ezoshika: [[330, 150], [70, 430]], eagle: [[streamX(250) - 10, 250]], higuma: [[330, 70]] },
+    EXITS: { bottom: { x: 300, to: 'wetland' }, top: { x: 200, to: 'highland' } }
+  });
+}
+function defHighland() {
+  const trail = trailBetween(200, 220, 97, 60).filter(p => p[1] > 380); trail.push([230, 380]);
+  const PATHS = [trail];
+  const MEADOWS = []; { const r = rng(5590); for (let i = 0; i < 40; i++) MEADOWS.push([r() * 400, r() * 600, 4 + r() * 5]); }
+  function terrain(x, y) {
+    for (const p of PATHS) if (polyDist(x, y, p) < 1.0) return 'path';
+    if (fbm(x / 26 + 40, y / 26 + 2) > 0.58) return 'powder';
+    return 'crust';
+  }
+  return Object.assign({}, HKBASE, {
+    id: 'highland', seed: 5505, streamX: () => -9999, PATHS, FIELDS: [], MEADOWS, grassOn: 'any', grassSpr: () => 'snowdrift', HUT: NOHUT, PROPS: [], WALLOWS: [], BAMBOO_GROVES: [[80, 200, 9], [320, 330, 9], [150, 470, 8]], terrain, base: 'crust',
+    treeMax: 260, treeDens: (t, x, y) => fbm(x / 50 + 7, y / 50 + 1) > 0.6 ? 0.5 : 0.02, treePick: q => q < 0.8 ? 'ezomatsu' : 'todomatsu',
+    bushMax: 60, bushP: () => 0.15,
+    rockMax: 140, rockYk: 1, rockP: (x, y) => fbm(x / 35 + 2, y / 35 + 9) > 0.55 ? 0.7 : 0.05, rockR: () => 2.2, rockSpr: R => R() < 0.7 ? 'rock_snowcap' : 'rock_ice', rockOnGravel: false,
+    logMax: 0,
+    HOMES: { higuma: [[200, 140], [90, 300]], ezoshika: [[300, 430], [120, 510]], hare: [[320, 250]], fox: [[200, 460]], eagle: [[330, 80]] },
+    EXITS: { bottom: { x: 220, to: 'gorge' } }
+  });
+}
+const DEFS = { satoyama: defSatoyama, sawa: defSawa, ridge: defRidge, deep: defDeep, pasture: defPasture, conifer: defConifer, wetland: defWetland, gorge: defGorge, highland: defHighland };
 
 // ---- 地形と配置物を作る（里山は以前と同じ並びになるよう、乱数の使い方を変えていない） ----
 function makeWorld(id) {
   const D = DEFS[id](), R = rng(D.seed), { terrain, PATHS, HUT, PROPS, WALLOWS, BAMBOO_GROVES, MEADOWS, streamX } = D;
   const trees = [], bushes = [], bamboo = [], rocks = [], grass = [], logs = [], SIGNS = [];
   function free(x, y, pad) {
-    const t = terrain(x, y); if (t === 'water' || t === 'path' || t === 'field' || t === 'mud') return false;
+    const t = terrain(x, y); if (t === 'water' || t === 'path' || t === 'field' || t === 'mud' || t === 'owater' || t === 'ice') return false;
     if (Math.hypot(x - HUT.x, y - HUT.y) < 26) return false;
     for (const p of PATHS) if (polyDist(x, y, p) < pad) return false;
     return true;
@@ -173,19 +298,20 @@ function makeWorld(id) {
     if (trees.some(o => Math.abs(o.x - x) < 3.2 && Math.abs(o.y - y) < 3.2)) continue;
     const cedar = t === 'cedar';
     const q = R(), spr = cedar ? ['cedar_a', 'cedar_b', 'cedar_c'][Math.floor(R() * 3)] : D.treePick(q, t, x, y);
-    const conifer = cedar || spr === 'fir';
-    trees.push({ x, y, trunk: conifer ? 0.3 : 0.4, los: 0.45, crown: conifer ? 2.2 + R() * 0.8 : 2.6 + R() * 1.8, cedar: conifer, hue: R(), spr, rot: R() * Math.PI * 2 });
+    const hkCon = D.conifers && D.conifers.includes(spr), conifer = cedar || spr === 'fir' || hkCon;
+    // 北海道のエゾマツ・トドマツは下枝が雪をかぶって地面まで垂れ、1本でも視線を切る
+    trees.push({ x, y, trunk: conifer ? 0.3 : 0.4, los: 0.45, crown: hkCon ? 2.4 + R() * 1.0 : conifer ? 2.2 + R() * 0.8 : 2.6 + R() * 1.8, cedar: conifer, hue: R(), spr, rot: R() * Math.PI * 2, thick: hkCon && D.thickConifer });
   }
   for (let i = 0; i < 4500 && bushes.length < D.bushMax; i++) {
     const x = R() * W.w, y = R() * W.h, t = terrain(x, y);
     if (!free(x, y, 2) || t === 'meadow') continue;
     if (R() > D.bushP(t)) continue;
-    bushes.push({ x, y, r: 1.1 + R() * 1.3, spr: 'bush_' + 'abcd'[Math.floor(R() * 4)], rot: R() * Math.PI * 2 });
+    bushes.push({ x, y, r: 1.1 + R() * 1.3, spr: D.bushSpr ? D.bushSpr(R) : 'bush_' + 'abcd'[Math.floor(R() * 4)], rot: R() * Math.PI * 2 });
   }
   for (const [cx, cy, cr] of BAMBOO_GROVES) for (let i = 0; i < cr * cr * 0.9; i++) {
     const a = R() * Math.PI * 2, d = Math.sqrt(R()) * cr, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.85;
-    if (terrain(x, y) === 'path' || terrain(x, y) === 'water') continue;
-    bamboo.push({ x, y, r: 1.1 + R() * 0.6, spr: 'bamboo_' + 'abc'[Math.floor(R() * 3)], rot: R() * Math.PI * 2 });
+    if (terrain(x, y) === 'path' || terrain(x, y) === 'water' || terrain(x, y) === 'owater' || terrain(x, y) === 'ice') continue;
+    bamboo.push({ x, y, r: 1.1 + R() * 0.6, spr: D.bambooSpr ? D.bambooSpr(R) : 'bamboo_' + 'abc'[Math.floor(R() * 3)], rot: R() * Math.PI * 2 });
   }
   for (let i = 0; i < 1600 + (D.rockMax > 160 ? 2400 : 0) && rocks.length < D.rockMax; i++) {
     const x = R() * W.w, y = R() * W.h * D.rockYk;
@@ -195,25 +321,27 @@ function makeWorld(id) {
   }
   for (const [mx, my, mr] of MEADOWS) for (let i = 0; i < mr * mr * 0.55; i++) {
     const a = R() * Math.PI * 2, d = Math.sqrt(R()) * mr * 1.1, x = mx + Math.cos(a) * d, y = my + Math.sin(a) * d;
-    if (terrain(x, y) !== 'meadow') continue;
-    grass.push({ x, y, r: 1.4 + R() * 0.8, spr: 'susuki_' + 'abcd'[Math.floor(R() * 4)], rot: R() * Math.PI * 2 });
+    const gt = terrain(x, y); if (D.grassOn === 'any' ? (gt === 'path' || gt === 'ice' || gt === 'owater') : gt !== (D.grassOn || 'meadow')) continue;
+    grass.push({ x, y, r: 1.4 + R() * 0.8, spr: D.grassSpr ? D.grassSpr(R) : 'susuki_' + 'abcd'[Math.floor(R() * 4)], rot: R() * Math.PI * 2 });
   }
-  for (let i = 0; i < 400 && logs.length < D.logMax; i++) { const x = R() * W.w, y = R() * W.h * 0.8; if (!free(x, y, 3) || (terrain(x, y) !== 'leaf' && terrain(x, y) !== 'moss')) continue; logs.push({ x, y, len: 5 + R() * 3, rot: R() * Math.PI, spr: D.logSpr(R) }); }
+  const logOn = D.logOn || ['leaf', 'moss'];
+  for (let i = 0; i < 400 && logs.length < D.logMax; i++) { const x = R() * W.w, y = R() * W.h * 0.8; if (!free(x, y, 3) || !logOn.includes(terrain(x, y))) continue; logs.push({ x, y, len: 5 + R() * 3, rot: R() * Math.PI, spr: D.logSpr(R) }); }
+  // 決まった場所に置く物（牧草ロール・崖の岩・柵）
+  for (const o of D.fixedRocks || []) rocks.push(o);
+  for (const o of D.fixedLogs || []) logs.push(o);
   // 痕跡の置き物（掘り起こし・食痕・糞）。ねぐらの周りに置く
   const HOMES = D.HOMES;
   const signAround = (sp, list, kinds) => { for (const [hx, hy] of list || []) for (let i = 0; i < 4; i++) { const a = R() * 6.28, d = 8 + R() * 22, x = hx + Math.cos(a) * d, y = hy + Math.sin(a) * d; if (free(x, y, 1)) SIGNS.push({ k: i === 3 ? kinds[1] : kinds[0], sp, x, y, rot: R() * 6.28 }); } };
-  signAround('boar', HOMES.boar, ['rooting', 'dung_boar']);
-  signAround('deer', HOMES.deer, ['browse', 'dung_deer']);
-  if (HOMES.bear) signAround('bear', HOMES.bear, ['rooting', 'dung_bear']);
+  for (const [sp, kinds] of D.SIGNKINDS || [['boar', ['rooting', 'dung_boar']], ['deer', ['browse', 'dung_deer']], ['bear', ['rooting', 'dung_bear']]]) if (HOMES[sp]) signAround(sp, HOMES[sp], kinds);
   // ---- 視線用の格子 ----
   const CELL = 10, GW = Math.ceil(W.w / CELL), GH = Math.ceil(W.h / CELL);
   const occ = [];
   // 木が何本も重なって立っている所は視線を切る（6m以内にほかの木が2本以上）。1本だけの幹は切らない
-  for (const t of trees) { let n = 0; for (const o of trees) if (o !== t && Math.abs(o.x - t.x) < 6 && Math.abs(o.y - t.y) < 6 && Math.hypot(o.x - t.x, o.y - t.y) < 6) n++; t.dense = n >= 2; }
-  for (const t of trees) occ.push({ x: t.x, y: t.y, r: t.dense ? 1.0 : t.los, low: false, k: t.dense ? 'grove' : 'tree' });
+  for (const t of trees) { let n = 0; for (const o of trees) if (o !== t && Math.abs(o.x - t.x) < 6 && Math.abs(o.y - t.y) < 6 && Math.hypot(o.x - t.x, o.y - t.y) < 6) n++; t.dense = n >= 2 || t.thick; }
+  for (const t of trees) occ.push({ x: t.x, y: t.y, r: t.thick ? 1.5 : t.dense ? 1.0 : t.los, low: false, k: t.dense ? 'grove' : 'tree' });
   for (const b of bushes) occ.push({ x: b.x, y: b.y, r: b.r * 0.9, low: false, k: 'bush' });
   for (const b of bamboo) occ.push({ x: b.x, y: b.y, r: b.r, low: false, k: 'bamboo' });
-  for (const r of rocks) occ.push({ x: r.x, y: r.y, r: r.r, low: false, k: 'rock' });
+  for (const r of rocks) occ.push({ x: r.x, y: r.y, r: r.r, low: !!r.low, k: 'rock' });
   for (const g of grass) occ.push({ x: g.x, y: g.y, r: g.r, low: true, k: 'grass' });
   for (const l of logs) for (let k = -2; k <= 2; k++) occ.push({ x: l.x + Math.cos(l.rot) * l.len * k / 5, y: l.y + Math.sin(l.rot) * l.len * k / 5, r: 0.45, low: true, k: 'log' });
   const grid = Array.from({ length: GW * GH }, () => []);
@@ -251,7 +379,7 @@ function makeWorld(id) {
   }
   function inBamboo(x, y) { return BAMBOO_GROVES.some(([cx, cy, r]) => Math.hypot(x - cx, (y - cy) / 0.85) < r); }
   function inBush(x, y) { occNear(x, y, 3, _tmp); return _tmp.some(o => o.k === 'bush' && Math.hypot(x - o.x, y - o.y) < o.r); }
-  return { id, name: AREA_NAME[id], PROPS, logs, SIGNS, HOMES, W, terrain, TERR, trees, bushes, bamboo, rocks, grass, occ, occNear, losClear, solidAt, inBamboo, inBush, streamX, PATHS, FIELDS: D.FIELDS, MEADOWS, HUT, WALLOWS, BAMBOO_GROVES, EXITS: EX, fbm, rng };
+  return { id, name: AREA_NAME[id], hk: !!D.hk, BASE: D.base || 'leaf', groveName: D.groveName || '竹藪', pathName: D.pathName || '山道', START: D.START || { x: 200, y: 572 }, PROPS, logs, SIGNS, HOMES, W, terrain, TERR, trees, bushes, bamboo, rocks, grass, occ, occNear, losClear, solidAt, inBamboo, inBush, streamX, PATHS, FIELDS: D.FIELDS, MEADOWS, HUT, WALLOWS, BAMBOO_GROVES, EXITS: EX, fbm, rng };
 }
 const cache = {};
 window.makeWorld = id => cache[id] || (cache[id] = makeWorld(id));

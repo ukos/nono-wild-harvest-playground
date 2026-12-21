@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>猟 ― WILD HARVEST</title>
-<meta name="claude:search" content="縦長スマホ向け狩猟ゲーム。里山・沢・尾根・深山の4エリア（各400m×600m）を真上から見て猟師が歩き、木や竹藪で遮られた先は影になって見えない。見えない獣は音の波紋で気配だけ分かり、匂いは風下へ粒になって流れる。双眼鏡、伏せ、足跡読み、構えて撃つ。ステルス、ハンティングRPG。">
+<meta name="claude:search" content="縦長スマホ向け狩猟ゲーム。本州編（里山・沢・尾根・深山）と北海道編（雪の牧草地・針葉樹林・湿原・凍った沢・雪原高地、体温と吹雪、横風の狙撃）の各エリア（400m×600m）を真上から見て猟師が歩き、木や竹藪で遮られた先は影になって見えない。見えない獣は音の波紋で気配だけ分かり、匂いは風下へ粒になって流れる。双眼鏡、伏せ、足跡読み、構えて撃つ。ステルス、ハンティングRPG。">
 <style>
   html,body{margin:0;height:100%;background:#0d110b;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:#f4ecd8}
   canvas{display:block;width:100vw;height:100vh;height:100dvh}
@@ -15,7 +15,7 @@
   #wind{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;text-shadow:0 1px 2px #000}
   #windArrow{width:34px;height:34px;border-radius:50%;background:#0007;display:grid;place-items:center;border:1.5px solid #f4ecd880}
   #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 74px);transform:translateX(-50%);background:#161510e6;border:1px solid #f4ecd84d;border-radius:14px;padding:8px 14px;font-size:14px;line-height:1.55;max-width:88vw;width:max-content;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
-  #toast.on{opacity:1}
+  #toast.on{opacity:1}body.hk #toast{top:calc(env(safe-area-inset-top) + 196px)}#windTxt{white-space:nowrap}
   #bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:10px;justify-content:center;background:linear-gradient(#0000,#000b)}
   .btn{appearance:none;border:1.5px solid #f4ecd8a0;background:#25241ce6;color:#f4ecd8;font:600 15px/1 inherit;font-family:inherit;border-radius:24px;min-width:92px;height:48px;padding:0 16px;box-shadow:0 2px 8px #0008}
   .btn.on{background:#d9a441;color:#1b1a14;border-color:#d9a441}
@@ -31,6 +31,10 @@
   #loading{margin:0 0 14px}#loadTrack{height:6px;border-radius:3px;background:#0008;overflow:hidden}#loadBar{height:100%;width:0;background:#d9a441;transition:width .2s}#loadTxt{font-size:12px;color:#bfb49a;margin-top:6px}
   .btn:disabled{opacity:.45}
   #help{display:none;z-index:65}#card{z-index:80}
+  #hkHud{display:none;margin-top:6px;pointer-events:auto}body.hk #hkHud{display:block}
+  .gauge{display:flex;align-items:center;gap:6px;font-size:11px;color:#e8dcc0;text-shadow:0 1px 2px #000;margin-top:3px}.gauge b{display:block;width:84px;height:5px;border-radius:3px;background:#0008;overflow:hidden;flex:none}.gauge i{display:block;height:100%;width:50%}
+  #wBar{background:#6fb3e8}#wxTxt{font-size:11px;color:#d6e6f2;margin-top:3px;text-shadow:0 1px 2px #000}
+  #bTea{height:32px;min-width:0;padding:0 12px;font-size:12px;border-radius:16px;margin-top:5px}
   #purse{font-size:12px;color:#e8dcc0;margin-top:5px;text-shadow:0 1px 2px #000}
   #bar .btn{min-width:74px;padding:0 10px;font-size:14px}
   #bHut{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 228px);display:none;z-index:20}#bHut.show{display:block}
@@ -48,7 +52,7 @@
   .meat{color:#e8dcc0;margin:6px 0}
   .dish{display:flex;gap:10px;align-items:center;margin:8px 0;background:#ffffff0d;border-radius:12px;padding:8px}.dish img{width:96px;height:72px;object-fit:cover;border-radius:8px;flex:none}.dish>div{flex:1;display:flex;flex-direction:column;gap:2px}.dish span,.row2 span,.dex span{font-size:12px;color:#cfc4a8;display:block}.dish .btn{align-self:flex-end;height:38px;min-width:76px}
   .row2{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 2px;border-bottom:1px solid #ffffff14}.row2 .btn{height:40px;min-width:76px;flex:none}
-  .nb{background:#efe6cf url(assets/notebook.jpg) center/cover;color:#3a3226;border-radius:10px;padding:10px 14px}.nb h4{margin:10px 0 2px;font-size:14px}.nb ul{margin:0;padding-left:18px;font-size:13px}
+  .nb{background:#efe6cf url(assets/notebook.jpg) center/cover;color:#3a3226;border-radius:10px;padding:10px 14px}.nb.hk{background:#efe6cf url(assets/hk/journal_blank.jpg) center/cover}.nb h4{margin:10px 0 2px;font-size:14px}.nb ul{margin:0;padding-left:18px;font-size:13px}
   .dex{display:flex;gap:10px;align-items:center;margin:8px 0}.dex img{width:64px;height:64px;object-fit:contain;background:#ffffff10;border-radius:10px;flex:none}.dex.dim{opacity:.6}.dex .q{width:64px;height:64px;border-radius:10px;background:#ffffff10;display:grid;place-items:center;font-size:26px;flex:none}
   .wide{width:100%;margin:8px 0}
   body.menu #hud,body.menu #bar,body.menu #stick,body.menu #bMap,body.menu #dbg,body.menu #bHut,body.menu #bTruck{visibility:hidden}
@@ -64,7 +68,7 @@
 </head>
 <body class="menu">
 <canvas id="cv"></canvas>
-<div id="hud"><div><div id="clock">11月15日 06:40 朝</div><div id="place"></div><div id="hp"><i></i></div><div id="purse"></div></div>
+<div id="hud"><div><div id="clock">11月15日 06:40 朝</div><div id="place"></div><div id="hp"><i></i></div><div id="hkHud"><div class="gauge"><b><i id="tBar"></i></b><span id="tTxt"></span></div><div class="gauge"><b><i id="wBar"></i></b><span id="wTxt"></span></div><div id="wxTxt"></div><button class="btn" id="bTea">お茶</button></div><div id="purse"></div></div>
 <div id="wind"><span id="windTxt">西の風</span><div id="windArrow"><svg width="20" height="20" viewBox="-10 -10 20 20"><path d="M-7 0H6M2-4L7 0L2 4" stroke="#f4ecd8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div></div>
 <div id="toast"></div>
 <div id="bar"><button class="btn" id="bGait">歩く</button><button class="btn" id="bProne">伏せる</button><button class="btn" id="bBino">双眼鏡</button><button class="btn" id="bTool">弾</button></div>
@@ -77,13 +81,13 @@
 <div class="ov on" id="title"><div class="in tin"><img src="assets/logo.jpg" alt="猟 WILD HARVEST" class="logo">
   <div id="loading"><div id="loadTrack"><div id="loadBar"></div></div><div id="loadTxt">絵を読み込んでいます…</div></div>
   <div class="col" id="tBtns" style="display:none"><button class="btn on" id="tCont">つづきから</button><button class="btn" id="tNew">はじめから</button><button class="btn" id="tHelp">遊び方</button></div>
-  <p class="fine">本州編　NONO GAMES</p></div></div>
+  <p class="fine">本州編・北海道編　NONO GAMES</p></div></div>
 <div class="ov" id="base"><div class="in bin"><img id="baseImg" alt="" class="bimg"><h2 id="baseH"></h2><p id="baseStat" class="fine"></p>
   <div id="tabs"><button data-t="cook">料理</button><button data-t="shop">補充</button><button data-t="log">日誌</button><button data-t="dex">図鑑</button><button data-t="sleep">寝る</button></div>
   <div id="baseBody"></div></div></div>
 <div class="ov" id="help"><div class="in">
   <h1>遊び方</h1>
-  <div class="sub">本州編。11月15日、猟期の初日から</div>
+  <div class="sub">本州編は11月15日、北海道編は12月1日から。記録は編ごとに別</div>
   <ul>
     <li>左下の<b>スティック</b>を倒した方へ歩く。地面を<b>タップ</b>してもその場所へ歩く。足跡・血痕・ヌタ場・掘り起こし跡・食痕はタップで調べる。</li>
     <li>見えるのは<b>猟師の目に入る範囲だけ</b>。木・藪・竹・岩の向こうは影になる。</li>
@@ -99,6 +103,17 @@
     <li><b>熊</b>は出会いがしらや手負いで向かってくる。<b>猿</b>と<b>カラス</b>は仲間に知らせて一斉に逃げる。猿・カラス・キョンは駆除で、猿とカラスは料理にしない。</li>
     <li><b>罠猟</b>の日は右下の「罠を置く」で足元に仕掛ける（全体で8基、1エリア4基まで）。かかるのは翌朝以降。歩いて見回る。</li>
     <li>夜は<b>小屋</b>で料理・補充・日誌。帰った時だけセーブされる。お金は活動した日の朝に6,000円支給。</li>
+  </ul>
+  <h2>北海道編</h2>
+  <ul>
+    <li><b>雪の牧草地 → 針葉樹林 → 湿原・水辺 → 凍った沢・渓谷 → 雪原・高地</b>の5エリア。奥ほど寒く、ヒグマの気配が濃い。軽トラは牧草地の農道だけ。</li>
+    <li><b>体温</b>は寒さ・風・濡れで下がり、歩くと温まる。止まる・伏せると冷える。<b>冷え始め</b>で疲れやすく、<b>震え</b>で照準がぶれ解体が遅く、<b>低体温</b>で足が重く罠が仕掛けられない。33.5℃を下回ると動けなくなり、獲物を置いて小屋へ運ばれる。左上の<b>お茶</b>（1日3杯）で温まる。</li>
+    <li><b>濡れ</b>は川を渡る・薄い氷を踏み抜く・吹雪・雪の上に伏せると増え、体温を奪う。凍った岩場は歩くと滑る（忍び足なら滑りにくい）。</li>
+    <li><b>吹雪</b>はLv.0〜4。予兆（Lv.2）のあと吹雪、ホワイトアウトと強まり、見える距離が縮み、足跡と血痕が埋まる。小屋の「寝る」で翌日の予報が見られる。</li>
+    <li><b>横風</b>で弾は流れる（遠いほど大きい）。構えたまま<b>指をずらすと狙いが動く</b>。目盛りは1m。目安：風4m/sなら100m先で1目盛り、150m先で約2目盛り、青い点の側へ流れる。<b>指を止めると息を止め</b>、輪がいちばん小さくなる。止めすぎると苦しくなって震える。</li>
+    <li>大物は<b>ソリ</b>で引く。雪の上はよく滑り、林や岩場は重い。<b>スノーシュー</b>（補充で買う）があると深雪で遅くならない。</li>
+    <li>エゾリス・エゾフクロウ・コハクチョウ・オジロワシは<b>観察だけ</b>。長押しで3秒見つめるとスケッチが日誌に残る。</li>
+    <li>アライグマは特定外来生物で一年中駆除でき、報奨金3,000円。キタキツネは記録だけで料理にしない。夜は<b>銃の結露</b>を拭いておく。</li>
   </ul>
   <div class="row"><button class="btn on" id="bStart" style="min-width:160px">閉じる</button></div>
 </div></div>

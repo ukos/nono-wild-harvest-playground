@@ -143,3 +143,21 @@ SFX_SYNTH.kyon_bark = (ac,out,t,o)=>{ for(let k=0;k<2;k++) sfxVoice(ac,out,t+k*0
 SFX_SYNTH.monkey_alarm = (ac,out,t,o)=>{ for(let k=0;k<4;k++) sfxVoice(ac,out,t+k*0.17,[[0,1200],[0.04,1700],[0.1,1100]],{f1:1500,f2:3000,vib:0,att:0.005,rel:0.05,vol:0.26*(o.vol||1),breath:0.06}); };
 // カラス：「カァ、カァ」
 SFX_SYNTH.caw = (ac,out,t,o)=>{ for(let k=0;k<2;k++) sfxVoice(ac,out,t+k*0.42,[[0,520],[0.08,600],[0.3,430]],{f1:900,f2:1700,vib:40,vibHz:60,att:0.02,rel:0.12,vol:0.32*(o.vol||1),breath:0.25}); };
+/* ---- 北海道編の声と吹雪の風 ---- */
+// マガモ「グワッ、グワッ」
+SFX_SYNTH.quack = (ac,out,t,o)=>{ for(let k=0;k<2;k++) sfxVoice(ac,out,t+k*0.28,[[0,420],[0.05,480],[0.16,360]],{f1:800,f2:1500,vib:50,vibHz:70,att:0.01,rel:0.08,vol:0.3*(o.vol||1),breath:0.3}); };
+// コハクチョウ「コォー」（ラッパのような声）
+SFX_SYNTH.whoop = (ac,out,t,o)=>{ for(let k=0;k<2;k++) sfxVoice(ac,out,t+k*0.55,[[0,600],[0.1,760],[0.4,700]],{f1:900,f2:1800,vib:6,vibHz:6,att:0.03,rel:0.2,vol:0.26*(o.vol||1),breath:0.05}); };
+// 吹雪の風：雑音を帯域で絞った鳴りっぱなしの音。強さ 0〜1 で音量と高さを変える
+const WHWIND = { src: null, g: null, f: null };
+function whWind(k) {
+  if (!WHS.ac || !WHS.on) { if (WHWIND.g) WHWIND.g.gain.value = 0; return; }
+  const ac = WHS.ac;
+  if (!WHWIND.src) {
+    const n = ac.createBufferSource(); n.buffer = sfxNoise(ac, 4); n.loop = true;
+    const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.7; f.frequency.value = 400;
+    const g = ac.createGain(); g.gain.value = 0; n.connect(f); f.connect(g); g.connect(WHS.master); n.start();
+    Object.assign(WHWIND, { src: n, g, f });
+  }
+  const t = ac.currentTime; WHWIND.g.gain.setTargetAtTime(0.32 * k, t, 0.8); WHWIND.f.frequency.setTargetAtTime(280 + 700 * k + 120 * Math.sin(t * 0.7), t, 0.5);
+}
