@@ -136,3 +136,10 @@ function whAt(name, x, y, hx, hy, hear, opt) {
 }
 // どのボタンを押しても小さく鳴る
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button')) whSnd('ui', { vol: 0.35 }); }, true);
+/* ---- 猟：新しい獣の声 ---- */
+// キョン：短く甲高い「ギャーッ」
+SFX_SYNTH.kyon_bark = (ac,out,t,o)=>{ for(let k=0;k<2;k++) sfxVoice(ac,out,t+k*0.5,[[0,900],[0.06,1300],[0.3,700]],{f1:1100,f2:2400,vib:30,vibHz:35,att:0.01,rel:0.12,vol:0.32*(o.vol||1),breath:0.15}); };
+// 猿：「キャッキャッ」と続く警戒声
+SFX_SYNTH.monkey_alarm = (ac,out,t,o)=>{ for(let k=0;k<4;k++) sfxVoice(ac,out,t+k*0.17,[[0,1200],[0.04,1700],[0.1,1100]],{f1:1500,f2:3000,vib:0,att:0.005,rel:0.05,vol:0.26*(o.vol||1),breath:0.06}); };
+// カラス：「カァ、カァ」
+SFX_SYNTH.caw = (ac,out,t,o)=>{ for(let k=0;k<2;k++) sfxVoice(ac,out,t+k*0.42,[[0,520],[0.08,600],[0.3,430]],{f1:900,f2:1700,vib:40,vibHz:60,att:0.02,rel:0.12,vol:0.32*(o.vol||1),breath:0.25}); };

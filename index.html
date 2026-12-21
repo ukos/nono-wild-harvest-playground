@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>猟 ― WILD HARVEST</title>
-<meta name="claude:search" content="縦長スマホ向け狩猟ゲームの里山の縦切り。真上から見た400m×600mの山を猟師が歩き、木や竹藪で遮られた先は影になって見えない。見えない獣は音の波紋で気配だけ分かり、匂いは風下へ粒になって流れる。双眼鏡、伏せ、足跡読み、構えて撃つ。ステルス、ハンティングRPG。">
+<meta name="claude:search" content="縦長スマホ向け狩猟ゲーム。里山・沢・尾根・深山の4エリア（各400m×600m）を真上から見て猟師が歩き、木や竹藪で遮られた先は影になって見えない。見えない獣は音の波紋で気配だけ分かり、匂いは風下へ粒になって流れる。双眼鏡、伏せ、足跡読み、構えて撃つ。ステルス、ハンティングRPG。">
 <style>
   html,body{margin:0;height:100%;background:#0d110b;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:#f4ecd8}
   canvas{display:block;width:100vw;height:100vh;height:100dvh}
@@ -77,13 +77,13 @@
 <div class="ov on" id="title"><div class="in tin"><img src="assets/logo.jpg" alt="猟 WILD HARVEST" class="logo">
   <div id="loading"><div id="loadTrack"><div id="loadBar"></div></div><div id="loadTxt">絵を読み込んでいます…</div></div>
   <div class="col" id="tBtns" style="display:none"><button class="btn on" id="tCont">つづきから</button><button class="btn" id="tNew">はじめから</button><button class="btn" id="tHelp">遊び方</button></div>
-  <p class="fine">本州編・里山　NONO GAMES</p></div></div>
+  <p class="fine">本州編　NONO GAMES</p></div></div>
 <div class="ov" id="base"><div class="in bin"><img id="baseImg" alt="" class="bimg"><h2 id="baseH"></h2><p id="baseStat" class="fine"></p>
   <div id="tabs"><button data-t="cook">料理</button><button data-t="shop">補充</button><button data-t="log">日誌</button><button data-t="dex">図鑑</button><button data-t="sleep">寝る</button></div>
   <div id="baseBody"></div></div></div>
 <div class="ov" id="help"><div class="in">
   <h1>遊び方</h1>
-  <div class="sub">本州編・里山。11月15日、猟期の初日から</div>
+  <div class="sub">本州編。11月15日、猟期の初日から</div>
   <ul>
     <li>左下の<b>スティック</b>を倒した方へ歩く。地面を<b>タップ</b>してもその場所へ歩く。足跡・血痕・ヌタ場・掘り起こし跡・食痕はタップで調べる。</li>
     <li>見えるのは<b>猟師の目に入る範囲だけ</b>。木・藪・竹・岩の向こうは影になる。</li>
@@ -95,7 +95,9 @@
     <li>見えない獣も音で分かる。鹿の「ピャッ」という警戒声、蹄の音、キジの羽音に耳を澄ます。効果音は小屋の「寝る」で切り替えられる。</li>
     <li>仕留めたらタップで回収。<b>その場で内臓を出す</b>と運ぶのが楽で肉も傷まないが、時計が進み、まわりの獣が気づく。<b>そのまま運ぶ</b>と重く、猪や鹿は時間がたつほど肉が減る。</li>
     <li><b>山道</b>の近くなら「軽トラを呼ぶ」で軽トラが来て、獲物を積んで小屋へ帰れる。エンジン音で近くの獣が警戒する。道のない所には来られない。</li>
-    <li><b>罠猟</b>の日は右下の「罠を置く」で足元に仕掛ける。かかるのは翌朝以降。歩いて見回る。</li>
+    <li>山は<b>里山・畑際 → 沢・谷筋 → 尾根・雑木林 → 深山・藪</b>の4つのエリアが一本につながっている。地図の端の「▲」「▼」の出入り口から隣のエリアへ行ける。奥へ行くほど熊や穴熊が増え、軽トラは里山にしか来られない。</li>
+    <li><b>熊</b>は出会いがしらや手負いで向かってくる。<b>猿</b>と<b>カラス</b>は仲間に知らせて一斉に逃げる。猿・カラス・キョンは駆除で、猿とカラスは料理にしない。</li>
+    <li><b>罠猟</b>の日は右下の「罠を置く」で足元に仕掛ける（全体で8基、1エリア4基まで）。かかるのは翌朝以降。歩いて見回る。</li>
     <li>夜は<b>小屋</b>で料理・補充・日誌。帰った時だけセーブされる。お金は活動した日の朝に6,000円支給。</li>
   </ul>
   <div class="row"><button class="btn on" id="bStart" style="min-width:160px">閉じる</button></div>
