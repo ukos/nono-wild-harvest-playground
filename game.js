@@ -20,8 +20,8 @@ const sprNames = ['hw_front', 'hw_side', 'hw_back', 'hf_stand', 'hf_stalk', 'hf_
   'tree_oak', 'tree_ginkgo', 'tree_maple', 'tree_bare', 'cedar_a', 'cedar_b', 'cedar_c', 'bamboo_a', 'bamboo_b', 'bamboo_c',
   'bush_a', 'bush_b', 'bush_c', 'bush_d', 'susuki_a', 'susuki_b', 'susuki_c', 'susuki_d', 'log_a', 'log_b',
   'rock_a', 'rock_b', 'rock_c', 'rock_d', 'rock_e', 'tr_boar', 'tr_deer', 'tr_pheasant', 'wallow', 'rooting', 'browse',
-  'dung_deer', 'dung_boar', 'blood_drops', 'blood_smear', 'snare', 'snare_hidden', 'boxtrap_open', 'boxtrap_closed', 'hut', 'woodpile', 'truck', 'barrel', 'rack', 'guts', 'bloodpool', 'truck_empty', 'truck_deer', 'truck_boar'];
-const texNames = ['grass', 'leaf', 'cedar', 'path', 'mud', 'field', 'meadow', 'water'];
+  'dung_deer', 'dung_boar', 'blood_drops', 'blood_smear', 'snare', 'snare_hidden', 'boxtrap_open', 'boxtrap_closed', 'hut', 'woodpile', 'truck', 'barrel', 'rack', 'guts', 'bloodpool', 'truck_empty', 'truck_deer', 'truck_boar', 'pine', 'beech', 'fir', 'boulder', 'riverrocks', 'mosslog', 'cedar_snow', 'bare_snow', 'bush_snow', 'rock_snow'];
+const texNames = ['grass', 'leaf', 'cedar', 'path', 'mud', 'field', 'meadow', 'water', 'snow', 'snowpatch', 'gravel', 'ridge'];
 let loaded = 0; const total = sprNames.length + texNames.length;
 const onLoad = () => { loaded++; $('loadBar').style.width = (loaded / total * 100) + '%'; if (loaded === total) ready(); };
 for (const n of sprNames) { const im = new Image(); im.onload = onLoad; im.onerror = onLoad; im.src = 'assets/' + n + '.webp'; SPR[n] = im; }
@@ -30,7 +30,7 @@ for (const n of texNames) { const im = new Image(); im.onload = onLoad; im.onerr
 // ---------- 地面：区画ごとに模様で描いて取っておく ----------
 const TG = 2, GWd = W.w * TG, GHt = W.h * TG; // 地形の格子（1m に 2 マス）
 const TID = { leaf: 0, grass: 1, cedar: 2, meadow: 3, field: 4, path: 5, mud: 6, water: 7 }, TORDER = ['leaf', 'grass', 'cedar', 'meadow', 'field', 'path', 'mud', 'water'];
-const TSIZE = { leaf: 5, grass: 5, cedar: 6, meadow: 5, field: 6, path: 4, mud: 6, water: 4 };
+const TSIZE = { snow: 6, snowpatch: 6, gravel: 4, ridge: 6, leaf: 5, grass: 5, cedar: 6, meadow: 5, field: 6, path: 4, mud: 6, water: 4 };
 let tgrid = null, shadeG = null;
 function buildTerrain() {
   tgrid = new Uint8Array(GWd * GHt); shadeG = new Uint8Array(GWd * GHt);
@@ -56,6 +56,15 @@ function buildPaths() {
     }
     if (any) fields[t] = F;
   }
+  // 雪の斑（まだら）：解けかけの雪と、積雪時の道に残る雪。数メートル単位のゆらぎで形を決める
+  const melt = new Float32Array(GWd * GHt), road = new Float32Array(GWd * GHt);
+  for (let j = 0; j < GHt; j++) for (let i = 0; i < GWd; i++) {
+    const x = (i + 0.5) / TG, y = (j + 0.5) / TG, k = j * GWd + i, t = tgrid[k];
+    const n = WD.fbm(x / 9 + 31, y / 9 + 7) * 0.7 + WD.fbm(x / 2.6 + 50, y / 2.6 + 11) * 0.3;
+    melt[k] = t === TID.water ? 0 : n - 0.52 + TH;
+    road[k] = t === TID.path ? n - 0.30 + TH : 0;
+  }
+  fields['~melt'] = melt; fields['~road'] = road;
   const val = (F, i, j) => F[Math.min(GHt - 1, Math.max(0, j)) * GWd + Math.min(GWd - 1, Math.max(0, i))];
   const px = i => Math.min(W.w, Math.max(0, (i + 0.5) / TG)), py = j => Math.min(W.h, Math.max(0, (j + 0.5) / TG));
   for (let cj = 0; cj < NJ; cj++) for (let ci = 0; ci < NI; ci++) {
@@ -96,8 +105,12 @@ function buildShade() {
   for (let k = 0; k < shadeG.length; k++) d[k * 4 + 3] = shadeG[k] * 0.3;
   g.putImageData(img, 0, 0);
 }
+function snowTex(t) {
+  if (!G || G.snow !== 2 || t === 'water' || t === 'path' || t[0] === '~') return t;
+  return 'snow';
+}
 function tileArea(c, t, x0, y0, x1, y1) {
-  const im = TEX[t]; if (!im || !im.width) return; const T = TSIZE[t];
+  t = snowTex(t); const im = TEX[t]; if (!im || !im.width) return; const T = TSIZE[t] || 5;
   for (let y = Math.floor(y0 / T) * T; y < y1; y += T) for (let x = Math.floor(x0 / T) * T; x < x1; x += T) c.drawImage(im, x, y, T + 0.03, T + 0.03);
 }
 function drawGround(c, vx0, vy0, vx1, vy1, z) {
@@ -109,16 +122,31 @@ function drawGround(c, vx0, vy0, vx1, vy1, z) {
   tileArea(c, 'leaf', ax0, ay0, ax1, ay1);
   for (const o of TPATH) {
     const bx0 = o.ci * CH, by0 = o.cj * CH; if (bx0 > ax1 || bx0 + CH < ax0 || by0 > ay1 || by0 + CH < ay0) continue;
-    for (const t in o.p) { c.save(); c.clip(o.p[t]); tileArea(c, t, Math.max(ax0, bx0 - 1), Math.max(ay0, by0 - 1), Math.min(ax1, bx0 + CH + 1), Math.min(ay1, by0 + CH + 1)); c.restore(); }
+    const ex = [Math.max(ax0, bx0 - 1), Math.max(ay0, by0 - 1), Math.min(ax1, bx0 + CH + 1), Math.min(ay1, by0 + CH + 1)];
+    for (const t in o.p) { if (t[0] === '~') continue; c.save(); c.clip(o.p[t]); tileArea(c, t, ...ex); c.restore(); }
+    // 雪の斑を重ねる：解けかけは全体に、積雪の日は道の上に
+    const sk = G && G.snow === 1 ? '~melt' : G && G.snow === 2 ? '~road' : null;
+    if (sk && o.p[sk]) { c.save(); c.clip(o.p[sk]); tileArea(c, 'snow', ...ex); c.restore(); }
   }
   c.drawImage(shadeCan, 0, 0, W.w, W.h);
+}
+function snowSpr(name) {
+  if (!G) return name;
+  // 12月半ばを過ぎると落葉樹は葉を落とす
+  const [, m, d] = G.date, bare = (m === 12 && d >= 10) || m === 1 || m === 2 || m === 3;
+  if (G.snow !== 2) return bare && (name === 'tree_oak' || name === 'tree_maple' || name === 'tree_ginkgo' || name === 'beech') ? 'tree_bare' : name;
+  if (name.startsWith('cedar') || name === 'fir') return 'cedar_snow';
+  if (name.startsWith('tree_') || name === 'beech') return 'bare_snow';
+  if (name.startsWith('bush')) return 'bush_snow';
+  if (name.startsWith('rock') || name === 'boulder') return 'rock_snow';
+  return name;
 }
 function drawStatics(c, inV) {
   for (const [wx, wy] of WD.WALLOWS) if (inV(wx, wy, 6)) spr(c, 'wallow', wx, wy, 9, 0.3);
   for (const s2 of WD.SIGNS) if (inV(s2.x, s2.y, 3)) spr(c, s2.k, s2.x, s2.y, s2.k === 'browse' ? 3.2 : 2.2, s2.rot);
   for (const l of WD.logs) if (inV(l.x, l.y, l.len)) spr(c, l.spr, l.x, l.y, l.len, l.rot);
-  for (const r of WD.rocks) if (inV(r.x, r.y, r.r * 1.3)) spr(c, r.spr, r.x, r.y, r.r * 2.3, r.rot);
-  for (const b of WD.bushes) if (inV(b.x, b.y, b.r * 1.3)) spr(c, b.spr, b.x, b.y, b.r * 2.4, b.rot);
+  for (const r of WD.rocks) if (inV(r.x, r.y, r.r * 1.3)) spr(c, snowSpr(r.spr), r.x, r.y, r.r * 2.3, r.rot);
+  for (const b of WD.bushes) if (inV(b.x, b.y, b.r * 1.3)) spr(c, snowSpr(b.spr), b.x, b.y, b.r * 2.4, b.rot);
   for (const p of WD.PROPS) if (inV(p.x, p.y, Math.max(p.w, p.h)) && !(p.k === 'truck_empty' && S && S.truck)) { const im = SPR[p.k]; if (im && im.width) c.drawImage(im, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h); }
 }
 // 画像を「長い辺 = size メートル」で、中心(x,y)・回転rotで描く
@@ -492,7 +520,7 @@ function isVisible(x, y) {
 // ---------- 音・匂い・足跡 ----------
 function stepSound() {
   const t = terrain(S.h.x, S.h.y), v = (S.gait === 'walk' ? 0.32 : 0.12) * (S.h.carry ? 1.2 : 1);
-  const name = S.snow ? 'step_snow' : t === 'path' ? 'step_dirt' : t === 'mud' || t === 'water' ? 'step_mud' : 'step_grass';
+  const name = G.snow === 2 ? 'step_snow' : t === 'path' ? 'step_dirt' : t === 'mud' || t === 'water' ? 'step_mud' : 'step_grass';
   whSnd(name, { vol: v, rate: t === 'leaf' || t === 'cedar' ? 0.85 : 1 });
   if (WD.inBush(S.h.x, S.h.y) || WD.inBamboo(S.h.x, S.h.y)) whSnd('rustle', { vol: v * 1.2 });
 }
@@ -521,10 +549,10 @@ function stepNoise() {
   let k = TERR[t].noise; if (WD.inBamboo(h.x, h.y)) k *= 1.5; else if (WD.inBush(h.x, h.y)) k *= 1.3;
   const ds = Math.abs(h.x - WD.streamX(h.y)); if (ds < 14) k *= 0.35 + 0.65 * ds / 14;
   k *= 1.05 - 0.2 * (S.wind.str - 1);
-  return base * k * (h.carry ? 1.3 : 1) * (G.buff === 'quiet' ? 0.8 : 1);
+  return base * k * (h.carry ? 1.3 : 1) * (G.buff === 'quiet' ? 0.8 : 1) * (G.snow === 2 ? 0.7 : 1); // 積もった雪は足音を吸う
 }
 function dropPrint(a, pre) {
-  const t = terrain(a.x, a.y), k = TERR[t].track * (pre ? 0.3 : 1); if (k <= 0 || rnd() > k) return;
+  const t = terrain(a.x, a.y), k = (G.snow === 2 && t !== 'water' ? 1 : G.snow === 1 ? Math.max(0.6, TERR[t].track) : TERR[t].track) * (pre ? 0.3 : 1); if (k <= 0 || rnd() > k) return;
   S.prints.push({ x: a.x, y: a.y, t: S.min, sp: a.sp, dir: a.face, seen: 0 });
   if (S.prints.length > 1500) S.prints.splice(0, 300);
 }
@@ -692,7 +720,7 @@ function update(dt) {
   // 体力：歩くほど、夜ほど減る
   const gm = dt * 0.9, hr = S.min / 60;
   let drain = 0.035 + (h.moving ? (S.gait === 'walk' ? 0.05 : 0.03) : 0);
-  if (h.carry) drain *= h.carry.dressed ? 1.25 : 1.6; if (hr >= 17.5) drain += 0.25; if (G.buff === 'warm') drain *= 0.65;
+  if (h.carry) drain *= h.carry.dressed ? 1.25 : 1.6; if (hr >= 17.5) drain += 0.25; if (G.snow) drain *= G.snow === 2 ? 1.3 : 1.15; if (G.buff === 'warm') drain *= 0.65;
   h.hp -= drain * gm;
   const wk = warmNow() ? 1.5 : 1;
   for (const a of S.animals) if (a.st === 'down' && !a.dressed) a.age = (a.age || 0) + gm * wk;
@@ -811,7 +839,7 @@ function draw() {
   drawGround(c, vx0, vy0, vx1, vy1, z);
   drawStatics(c, inV);
   // 足跡・血・羽
-  for (const p of S.prints) { if (p.seen <= 0 || !inV(p.x, p.y, 2)) continue; c.globalAlpha = Math.max(0.35, 0.95 - (S.min - p.t) / 400); spr(c, SP[p.sp].tr, p.x, p.y, p.sp === 'pheasant' ? 1.4 : 2.2, p.dir + Math.PI / 2); }
+  for (const p of S.prints) { if (p.seen <= 0 || !inV(p.x, p.y, 2)) continue; c.globalAlpha = Math.max(0.35, 0.95 - (S.min - p.t) / (G.snow ? 1200 : 400)); spr(c, SP[p.sp].tr, p.x, p.y, p.sp === 'pheasant' ? 1.4 : 2.2, p.dir + Math.PI / 2); }
   c.globalAlpha = 1;
   for (const b of S.blood) if (b.seen > 0 && inV(b.x, b.y, 1)) spr(c, b.smear ? 'blood_smear' : 'blood_drops', b.x, b.y, 0.9, b.rot);
   for (const g of S.guts) if (inV(g.x, g.y, 3)) { spr(c, 'bloodpool', g.bx, g.by, 2.2, g.brot); spr(c, 'guts', g.x, g.y, 1.9, g.rot); }
@@ -829,13 +857,20 @@ function draw() {
   const under = (x, y, r) => Math.hypot(x - S.h.x, y - S.h.y) < r + 0.8 || seen.some(a => Math.hypot(x - a.x, y - a.y) < r + 0.5);
   const canopy = () => {
     for (const b of WD.bamboo) if (inV(b.x, b.y, b.r * 1.6)) { c.globalAlpha = under(b.x, b.y, b.r) ? 0.3 : 0.95; spr(c, b.spr, b.x, b.y, b.r * 2.6, b.rot); }
-    for (const t of WD.trees) if (inV(t.x, t.y, t.crown * 1.2)) { c.globalAlpha = under(t.x, t.y, t.crown) ? 0.25 : 0.92; spr(c, t.spr, t.x, t.y, t.crown * 2.3, t.rot); }
+    for (const t of WD.trees) if (inV(t.x, t.y, t.crown * 1.2)) { c.globalAlpha = under(t.x, t.y, t.crown) ? 0.25 : 0.92; spr(c, snowSpr(t.spr), t.x, t.y, t.crown * 2.3, t.rot); }
     c.globalAlpha = 1;
   };
   if (!FOG.over) canopy();
   drawFog(ox, oy, z);
   c.setTransform(DPR * z, 0, 0, DPR * z, DPR * ox, DPR * oy);
   if (FOG.over) canopy();
+  // 雪が降り積もった朝は、10時ごろまで小雪がちらつく
+  if (G.fresh && S.min < 10 * 60) {
+    if (!S.flakes) S.flakes = Array.from({ length: 90 }, () => ({ x: rnd() * VW, y: rnd() * VH, v: 18 + rnd() * 30, r: 0.8 + rnd() * 1.8, ph: rnd() * TAU }));
+    c.save(); c.setTransform(DPR, 0, 0, DPR, 0, 0); c.fillStyle = 'rgba(255,255,255,.85)';
+    for (const f of S.flakes) { f.y += f.v / 60; f.x += Math.sin(S.t * 0.8 + f.ph) * 0.3 - S.wind.str * 0.2; if (f.y > VH) { f.y = -4; f.x = rnd() * VW; } if (f.x < 0) f.x += VW; c.beginPath(); c.arc(f.x, f.y, f.r, 0, TAU); c.fill(); }
+    c.restore(); c.setTransform(DPR * z, 0, 0, DPR * z, DPR * ox, DPR * oy);
+  }
   for (const p of S.scent) { const k = 1 - p.age / 100; c.fillStyle = `rgba(255,248,225,${0.26 * k})`; c.beginPath(); c.arc(p.x, p.y, 0.5 + p.age * 0.045, 0, TAU); c.fill(); }
   for (const r of S.rings) { const k = r.t / (r.k === 'shot' ? 1.4 : 0.8); c.strokeStyle = r.k === 'shot' ? `rgba(255,205,120,${0.8 * (1 - k)})` : r.k === 'engine' ? `rgba(225,200,160,${0.45 * (1 - k)})` : `rgba(150,210,255,${0.6 * (1 - k)})`; c.lineWidth = (r.k === 'shot' ? 3 : 1.6) / z; c.beginPath(); c.arc(r.x, r.y, r.R * Math.min(1, k * 1.4), 0, TAU); c.stroke(); }
   for (const r of S.ripples) {
@@ -1048,7 +1083,7 @@ function enterBase() {
 }
 let baseMsg = [], baseT = 'cook';
 function showBase(msg) {
-  const [, m, d] = G.date; $('baseImg').src = (m === 12 && d >= 20) || m === 1 || m === 2 ? 'assets/base-winter.jpg' : 'assets/base-dusk.jpg';
+  const [, m, d] = G.date; $('baseImg').src = G.snow ? 'assets/base-winter.jpg' : 'assets/base-dusk.jpg';
   baseMsg = msg || []; $('base').classList.add('on'); baseTab(baseMsg.length ? 'cook' : baseT);
 }
 function baseTab(t) {
@@ -1110,6 +1145,15 @@ $('baseBody').onclick = e => {
   if (b.dataset.a === 'rest') restUntil();
   if (b.dataset.a === 'title') toTitle();
 };
+// 雪：12月20日〜2月の夜に時々降り、3〜5日積もってから解けかけになり、消える
+function snowSeason(g) { const [, m, d] = g.date; return (m === 12 && d >= 20) || m === 1 || m === 2; }
+function snowNight() {
+  if (!G.snow) G.snow = 0;
+  if (snowSeason(G) && rnd() < (G.snow ? 0.1 : 0.22)) { const first = !G.snow; G.snow = 2; G.snowLeft = 3 + Math.floor(rnd() * 3); G.fresh = true; logEv('夜のうちに雪が積もった'); return first ? '<b>夜のうちに雪が積もった</b>。足跡がよく残る。' : '<b>雪が降り足した</b>。'; }
+  G.fresh = false;
+  if (G.snow) { G.snowLeft--; if (G.snowLeft <= 0) { G.snow = 0; return '雪はすっかり解けた。'; } if (G.snowLeft === 1 || !snowSeason(G)) { G.snow = 1; return '雪が解けかけている。'; } }
+  return '';
+}
 function sleep() {
   for (const t of G.traps) {
     if (t.caught) continue;
@@ -1128,9 +1172,10 @@ function sleep() {
   repop(0.35);
   G.hp = Math.min(100, G.hp + 40 + (G.meal ? G.meal.hp : 0)); G.buff = G.meal ? G.meal.buff : null; G.meal = null;
   addDays(G, 1); G.day++; G.stipend = false; G.atBase = false; newToday();
+  const snowMsg = snowNight(); 
   $('base').classList.remove('on'); startDay();
   const sw = inSeason() !== inSeason({ date: (() => { const g = { date: G.date.slice() }; addDays(g, -1); return g.date; })() });
-  toast(`${dStr(G)}の朝。${sw ? (inSeason() ? '<b>猟期が始まった</b>。' : '<b>猟期が終わった</b>。キジは撃てない。') : ''}${G.buff ? `「${BUFF[G.buff][0]}」が効いている` : ''}`, 3.4);
+  toast(`${dStr(G)}の朝。${snowMsg}${sw ? (inSeason() ? '<b>猟期が始まった</b>。' : '<b>猟期が終わった</b>。キジは撃てない。') : ''}${G.buff ? `「${BUFF[G.buff][0]}」が効いている` : ''}`, 3.4);
 }
 function restUntil() {
   const [y, m] = G.date, tgt = inSeason() ? [m >= 11 ? y + 1 : y, 2, 16] : [m >= 11 ? y + 1 : y, 11, 15];
@@ -1172,6 +1217,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize();
-window.__WH = { drawHunter, hunterPose, road: () => ROAD, callTruck, freshK, startDress, carryUp, pickUp, buildRoad, roadCellNear, FOG, resize, kill: a => kill(a), wound: a => wound(a), get S() { return S; }, get G() { return G; }, newGame, sleep, enterBase, startDay, save, loadSave, update, draw, fire, tap, castRays, isVisible, toWorld, SP, downAt, upAt, get ready() { return isReady; } };
+window.__WH = { snowNight, drawHunter, hunterPose, road: () => ROAD, callTruck, freshK, startDress, carryUp, pickUp, buildRoad, roadCellNear, FOG, resize, kill: a => kill(a), wound: a => wound(a), get S() { return S; }, get G() { return G; }, newGame, sleep, enterBase, startDay, save, loadSave, update, draw, fire, tap, castRays, isVisible, toWorld, SP, downAt, upAt, get ready() { return isReady; } };
 requestAnimationFrame(frame);
 })();
