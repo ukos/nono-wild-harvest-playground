@@ -179,9 +179,9 @@ $('bMap').onclick = openMap; $('bMapClose').onclick = closeMap;
 
 // ---------- 獣の種類 ----------
 const SP = {
-  deer: { name: '鹿', len: 1.6, wid: 0.5, walk: 0.6, run: 9, sight: [80, 28, 10], fov: 2.6, hear: 1.25, smell: 7, step: 4, vital: 0.2, track: '偶蹄（細く尖ったひづめ）', tr: 'tr_deer' },
-  boar: { name: '猪', len: 1.4, wid: 0.6, walk: 0.55, run: 7.5, sight: [40, 14, 5], fov: 2.1, hear: 1.0, smell: 8, step: 6, vital: 0.2, track: '偶蹄（丸く、副蹄の跡がある）', tr: 'tr_boar' },
-  pheasant: { name: 'キジ', len: 0.8, wid: 0.25, walk: 0.4, run: 14, sight: [30, 10, 4], fov: 3.6, hear: 1.0, smell: 0, step: 2, vital: 0.12, track: '鳥（三つ又の小さな跡）', tr: 'tr_pheasant' }
+  deer: { cls: 'big', name: '鹿', len: 1.6, wid: 0.5, walk: 0.6, run: 9, sight: [80, 28, 10], fov: 2.6, hear: 1.25, smell: 7, step: 4, vital: 0.2, track: '偶蹄（細く尖ったひづめ）', tr: 'tr_deer' },
+  boar: { cls: 'big', name: '猪', len: 1.4, wid: 0.6, walk: 0.55, run: 7.5, sight: [40, 14, 5], fov: 2.1, hear: 1.0, smell: 8, step: 6, vital: 0.2, track: '偶蹄（丸く、副蹄の跡がある）', tr: 'tr_boar' },
+  pheasant: { cls: 'bird', name: 'キジ', len: 0.8, wid: 0.25, walk: 0.4, run: 14, sight: [30, 10, 4], fov: 3.6, hear: 1.0, smell: 0, step: 2, vital: 0.12, track: '鳥（三つ又の小さな跡）', tr: 'tr_pheasant' }
 };
 let S;
 function newAnimal(sp, look, x, y, home) { return { sp, look, x, y, home, face: rnd() * TAU, st: 'feed', alert: 0, tx: null, ty: null, wait: rnd() * 4, stepT: 0, rustleT: rnd() * 5, dist: 0, wounded: false, threat: null, lastBark: -99, fly: null, chargeCD: 0, anim: rnd() * 10, name: SP[sp].name }; }
@@ -385,7 +385,7 @@ function callTruck() {
   while (route.length > 2 && Math.hypot(route[route.length - 1][0] - h.x, route[route.length - 1][1] - h.y) < 5) route.pop();
   const [ex, ey] = route[route.length - 1], [qx, qy] = route[Math.max(0, route.length - 2)];
   S.truck = { x: ex, y: ey, ang: Math.atan2(ey - qy, ex - qx) || 0, st: 'park', len: L };
-  S.rings.push({ x: ex, y: ey, R: 60, t: 0, k: 'engine' });
+  S.rings.push({ x: ex, y: ey, R: 60, t: 0, k: 'engine' }); whSnd('engine', { vol: 0.8 });
   passMinutes(eta);
   toast(`軽トラを呼んだ。道のり${Math.round(L)}m、${eta}分で着いた。${h.carry ? '獲物を積んで帰れる' : '乗って帰れる'}`, 3); logEv(`軽トラを呼んだ（道のり${Math.round(L)}m・${eta}分）`);
 }
@@ -428,7 +428,7 @@ function passMinutes(mins) {
   if (S.h.carry && !S.h.carry.dressed) S.h.carry.age = (S.h.carry.age || 0) + mins * wk;
 }
 function startDress(a) {
-  const mins = dressMin(a);
+  const mins = dressMin(a); whSnd('knife', { vol: 0.8 });
   S.h.tx = null; S.h.onArrive = null; if (S.aim) S.aim = null; S.h.face = Math.atan2(a.y - S.h.y, a.x - S.h.x);
   // 処理中の音と血の匂い：近くの獣ほど強く気づく（45m以内）
   S.rings.push({ x: a.x, y: a.y, R: 45, t: 0, k: 'stalk' });
@@ -441,6 +441,7 @@ function startDress(a) {
   carryUp(a, true, mins);
 }
 function carryUp(a, dressed, mins) {
+  whSnd('drop', { vol: 0.7 });
   S.h.carry = a; S.animals.splice(S.animals.indexOf(a), 1);
   if (!dressed && BIG[a.sp]) logEv(`${a.name}を処理せずに運んだ（現場処理をしなかった）`);
   const how = a.sp === 'boar' ? '背負った' : '引きずって運ぶ';
@@ -489,7 +490,23 @@ function isVisible(x, y) {
 }
 
 // ---------- 音・匂い・足跡 ----------
-function ripple(x, y, r, kind) { S.ripples.push({ x, y, r, k: kind, t: 0 }); }
+function stepSound() {
+  const t = terrain(S.h.x, S.h.y), v = (S.gait === 'walk' ? 0.32 : 0.12) * (S.h.carry ? 1.2 : 1);
+  const name = S.snow ? 'step_snow' : t === 'path' ? 'step_dirt' : t === 'mud' || t === 'water' ? 'step_mud' : 'step_grass';
+  whSnd(name, { vol: v, rate: t === 'leaf' || t === 'cedar' ? 0.85 : 1 });
+  if (WD.inBush(S.h.x, S.h.y) || WD.inBamboo(S.h.x, S.h.y)) whSnd('rustle', { vol: v * 1.2 });
+}
+function ripple(x, y, r, kind, sp) {
+  S.ripples.push({ x, y, r, k: kind, t: 0 });
+  // 猟師に聞こえる音：見えない獣も耳で分かる。距離で小さく、左右に振る
+  const hx = S.h.x, hy = S.h.y;
+  if (kind === 'bark') whAt('deer_alarm', x, y, hx, hy, 260);
+  else if (kind === 'flush') whAt('flush', x, y, hx, hy, 200);
+  else if (kind === 'flee') { whAt('hoof', x, y, hx, hy, 150, { rate: sp === 'boar' ? 0.8 : 1.1 }); if (sp === 'boar' && rnd() < 0.3) whAt('boar_grunt', x, y, hx, hy, 120); }
+  else if (kind === 'charge') whAt('boar_grunt', x, y, hx, hy, 160);
+  else if (kind === 'step') { if (sp === 'boar' && rnd() < 0.35) whAt('boar_snort', x, y, hx, hy, 50); else whAt('step_grass', x, y, hx, hy, 45, { rate: 0.8 }); }
+  else if (kind === 'rustle') { whAt('rustle', x, y, hx, hy, 40); if (sp === 'boar') whAt('boar_grunt', x, y, hx, hy, 60); }
+}
 function hunterNoise(R, kind) {
   S.rings.push({ x: S.h.x, y: S.h.y, R, t: 0, k: kind });
   for (const a of S.animals) {
@@ -516,7 +533,7 @@ function dropPrint(a, pre) {
 function think(a, dt, pre) {
   const s = SP[a.sp], h = S.h;
   if (a.st === 'down') return;
-  if (a.st === 'trapped') { a.anim += dt; a.rustleT -= dt; if (a.rustleT <= 0) { a.rustleT = 2 + rnd() * 3; if (!pre) ripple(a.x, a.y, a.sp === 'boar' ? 9 : 6, 'rustle'); } if (!pre && Math.hypot(h.x - a.x, h.y - a.y) < 14) a.face = Math.atan2(h.y - a.y, h.x - a.x); return; }
+  if (a.st === 'trapped') { a.anim += dt; a.rustleT -= dt; if (a.rustleT <= 0) { a.rustleT = 2 + rnd() * 3; if (!pre) ripple(a.x, a.y, a.sp === 'boar' ? 9 : 6, 'rustle', a.sp); } if (!pre && Math.hypot(h.x - a.x, h.y - a.y) < 14) a.face = Math.atan2(h.y - a.y, h.x - a.x); return; }
   a.chargeCD = Math.max(0, a.chargeCD - dt); a.anim += dt;
   if (a.fly) { const f = a.fly; f.t += dt; const k = Math.min(1, f.t / f.dur); a.x = f.x0 + (f.x1 - f.x0) * k; a.y = f.y0 + (f.y1 - f.y0) * k; if (k >= 1) { a.fly = null; a.st = 'feed'; a.alert = 1; a.home = [a.x, a.y]; } return; }
   if (!pre && a.st !== 'flee' && a.st !== 'charge') {
@@ -532,7 +549,7 @@ function think(a, dt, pre) {
     }
   }
   const d = Math.hypot(h.x - a.x, h.y - a.y);
-  if (!pre && a.wounded && a.sp === 'boar' && a.st !== 'flee' && a.st !== 'charge' && d < 10 + 4 * (a.fer || 0) && !S.prone && a.chargeCD <= 0) { a.st = 'charge'; ripple(a.x, a.y, 14, 'flee'); toast('<b>突進してくる！</b>', 1.6); }
+  if (!pre && a.wounded && a.sp === 'boar' && a.st !== 'flee' && a.st !== 'charge' && d < 10 + 4 * (a.fer || 0) && !S.prone && a.chargeCD <= 0) { a.st = 'charge'; ripple(a.x, a.y, 14, 'charge', a.sp); toast('<b>突進してくる！</b>', 1.6); }
   if (a.alert >= 3 && a.st !== 'flee' && a.st !== 'charge') startFlee(a);
   if (a.st === 'charge') {
     a.tx = h.x; a.ty = h.y; moveA(a, 8, dt);
@@ -541,26 +558,26 @@ function think(a, dt, pre) {
   }
   if (a.st === 'flee') {
     moveA(a, a.wounded ? s.run * 0.45 : s.run, dt);
-    a.stepT -= dt; if (a.stepT <= 0) { a.stepT = 0.35; ripple(a.x, a.y, a.sp === 'deer' ? 9 : 11, 'flee'); }
+    a.stepT -= dt; if (a.stepT <= 0) { a.stepT = 0.35; ripple(a.x, a.y, a.sp === 'deer' ? 9 : 11, 'flee', a.sp); }
     if (a.wounded) { a.bloodT = (a.bloodT || 0) - dt; if (a.bloodT <= 0) { a.bloodT = 0.45; S.blood.push({ x: a.x + (rnd() - 0.5) * 0.6, y: a.y + (rnd() - 0.5) * 0.6, t: S.min, dir: a.face, seen: 0, rot: rnd() * TAU, smear: rnd() < 0.25 }); } }
     if (a.tx == null) { a.st = a.wounded ? 'rest' : 'feed'; a.alert = 1.4; a.home = [a.x, a.y]; a.wait = 6; }
     return;
   }
-  if (a.alert >= 2) { a.tx = null; if (a.threat) a.face = Math.atan2(a.threat.y - a.y, a.threat.x - a.x); if (a.sp === 'deer' && S.t - a.lastBark > 6) { a.lastBark = S.t; ripple(a.x, a.y, 34, 'bark'); } return; }
+  if (a.alert >= 2) { a.tx = null; if (a.threat) a.face = Math.atan2(a.threat.y - a.y, a.threat.x - a.x); if (a.sp === 'deer' && S.t - a.lastBark > 6) { a.lastBark = S.t; ripple(a.x, a.y, 34, 'bark', a.sp); } return; }
   if (a.alert >= 1) { a.tx = null; return; }
   if (a.st === 'rest') { a.restT = (a.restT || 0) + dt; if (!a.wounded && a.restT > 300) a.st = 'feed'; else return; }
   if (a.tx == null) {
     a.wait -= dt;
-    a.rustleT -= dt; if (a.rustleT <= 0) { a.rustleT = 3 + rnd() * 5; if (!pre) ripple(a.x, a.y, a.sp === 'boar' ? 6 : 3.5, 'rustle'); }
+    a.rustleT -= dt; if (a.rustleT <= 0) { a.rustleT = 3 + rnd() * 5; if (!pre) ripple(a.x, a.y, a.sp === 'boar' ? 6 : 3.5, 'rustle', a.sp); }
     if (a.wait <= 0) { const r = a.sp === 'pheasant' ? 10 : 28, ang = rnd() * TAU, rr = rnd() * r; a.tx = Math.max(3, Math.min(W.w - 3, a.home[0] + Math.cos(ang) * rr)); a.ty = Math.max(3, Math.min(W.h - 3, a.home[1] + Math.sin(ang) * rr)); a.wait = 4 + rnd() * 9; }
-  } else { moveA(a, s.walk, dt); a.stepT -= dt; if (a.stepT <= 0) { a.stepT = 1.4; if (!pre) ripple(a.x, a.y, s.step, 'step'); } }
+  } else { moveA(a, s.walk, dt); a.stepT -= dt; if (a.stepT <= 0) { a.stepT = 1.4; if (!pre) ripple(a.x, a.y, s.step, 'step', a.sp); } }
 }
 function startFlee(a) {
   const s = SP[a.sp], th = a.threat || S.h;
   if (a.sp === 'pheasant') {
     const ang = Math.atan2(a.y - th.y, a.x - th.x) + (rnd() - 0.5) * 0.8, L = 70 + rnd() * 40;
     a.fly = { x0: a.x, y0: a.y, x1: Math.max(5, Math.min(W.w - 5, a.x + Math.cos(ang) * L)), y1: Math.max(5, Math.min(W.h - 5, a.y + Math.sin(ang) * L)), t: 0, dur: L / s.run };
-    a.face = ang; ripple(a.x, a.y, 26, 'flush');
+    a.face = ang; ripple(a.x, a.y, 26, 'flush', a.sp);
     for (const o of S.animals) if (o !== a && !o.fly && o.st !== 'down' && Math.hypot(o.x - a.x, o.y - a.y) < 55) { o.alert += 0.9; o.threat = { x: a.x, y: a.y }; }
     return;
   }
@@ -578,7 +595,8 @@ function moveA(a, sp, dt) {
 // ---------- 射撃 ----------
 const RANGE = 60;
 function tryAim() {
-  if (!press || press.checked || S.aim || press.moved || S.over || S.h.carry || S.bino) return;
+  // ライフルはスコープで、双眼鏡の視界から遠くを狙える
+  if (!press || press.checked || S.aim || press.moved || S.over || S.h.carry || (S.bino && !(G.mode === 'gun' && G.gun === 'rifle'))) return;
   if (performance.now() - press.t < 300) return;
   press.checked = true;
   const m = toWorld(press.x, press.y), a = visibleAnimalNear(m, 34 / S.cam.z + 2);
@@ -586,7 +604,7 @@ function tryAim() {
   if (a.st === 'trapped') { walkTo(a.x, a.y + 2, () => checkTrap(a.trap)); return; }
   if (G.mode === 'trap') { toast('罠猟の日は銃を持っていない', 1.8); return; }
   if (!canShoot(a.sp)) { toast('猟期外。キジは撃てない（観察だけ）', 2.2); return; }
-  if (G.inv[G.ammo] <= 0) { toast(`${AMMO[G.ammo]}がない。下のボタンで弾を替えるか、小屋で補充する`, 2.4); return; }
+  if (G.inv[G.ammo] <= 0) { toast(`${AMMOD[G.ammo].full}がない。${gunOf().ammo.length > 1 ? '下のボタンで弾を替えるか、' : ''}小屋で補充する`, 2.4); return; }
   S.h.tx = null; S.aim = { a, t: 0 }; S.h.face = Math.atan2(a.y - S.h.y, a.x - S.h.x);
   if (navigator.vibrate) navigator.vibrate(10);
 }
@@ -594,24 +612,48 @@ function aimR() {
   const a = S.aim.a, d = Math.hypot(a.x - S.h.x, a.y - S.h.y);
   const posture = S.prone ? 0 : S.gait === 'stalk' ? 0.25 : 0.45, mv = a.st === 'flee' || a.st === 'charge' || a.fly ? 0.9 : a.tx != null ? 0.25 : 0, tired = (100 - S.h.hp) * 0.004;
   const base = 0.12 + d * 0.009 + posture + mv + tired, breath = 0.5 + 0.5 * Math.cos(S.aim.t * 2.2);
-  return base * (0.5 + 1.0 * breath) * SZ * (G.buff === 'focus' ? 0.8 : 1) * (G.ammo === 'small' ? 1.3 : 1);
+  // ライフルは15mより近いと取り回しにくく、輪が広がる
+  const close = G.ammo === 'rifle' && d < 15 ? 1.6 : 1;
+  return base * (0.5 + 1.0 * breath) * SZ * (G.buff === 'focus' ? 0.8 : 1) * AMMOD[G.ammo].spread * close;
 }
 function vitalOf(a) { const L = SP[a.sp].len * SZ; return { x: a.x + Math.cos(a.face) * L * 0.2, y: a.y + Math.sin(a.face) * L * 0.2 }; }
 function fire() {
-  const a = S.aim.a, h = S.h, d = Math.hypot(a.x - h.x, a.y - h.y), am = G.ammo, RG = am === 'slug' ? 60 : 35;
-  if (d > RG) { toast(`遠すぎる。${am === 'slug' ? 'スラッグ弾は60m' : '細粒散弾は35m'}まで`, 2); return; }
+  const a = S.aim.a, h = S.h, d = Math.hypot(a.x - h.x, a.y - h.y), am = G.ammo, AD = AMMOD[am], RG = AD.range, gun = gunOf();
+  if (d > RG) { toast(`遠すぎる。${AD.full}は${RG}mまで`, 2); return; }
   if (!a.fly && (!isVisible(a.x, a.y) || !losClear(h.x, h.y, a.x, a.y, S.prone))) { toast('射線が通らない', 1.6); return; }
-  const r = aimR(); S.shots++; G.inv[am]--; S.flash = 0.25;
+  const r = aimR(); S.shots++; G.inv[am]--; S.flash = am === 'air' ? 0.08 : 0.25;
   const v = vitalOf(a), an = rnd() * TAU, rr = r * Math.sqrt(rnd()), px = v.x + Math.cos(an) * rr, py = v.y + Math.sin(an) * rr;
   S.lastShot = { x: px, y: py, t: 1.2 };
-  hunterNoise(420, 'shot');
-  for (const o of S.animals) if (o.sp === 'pheasant' && !o.fly && Math.hypot(o.x - h.x, o.y - h.y) < 160) { o.alert = 3; o.threat = { x: h.x, y: h.y }; }
-  const s = SP[a.sp], lx = (px - a.x) * Math.cos(a.face) + (py - a.y) * Math.sin(a.face), ly = -(px - a.x) * Math.sin(a.face) + (py - a.y) * Math.cos(a.face);
+  // 発砲音：銃ごとに届く距離が違う（空気銃は小さい）
+  hunterNoise(gun.noise, 'shot'); whSnd(am === 'air' ? 'shot_air' : G.gun === 'rifle' ? 'shot_rifle' : 'shot_shotgun', { vary: 0.04 });
+  const scare = am === 'air' ? 25 : 160;
+  for (const o of S.animals) if (SP[o.sp].cls === 'bird' && !o.fly && o !== a && Math.hypot(o.x - h.x, o.y - h.y) < scare) { o.alert = 3; o.threat = { x: h.x, y: h.y }; }
+  const s = SP[a.sp], cls = s.cls, lx = (px - a.x) * Math.cos(a.face) + (py - a.y) * Math.sin(a.face), ly = -(px - a.x) * Math.sin(a.face) + (py - a.y) * Math.cos(a.face);
   const body = (lx / (s.len * SZ / 2)) ** 2 + (ly / (s.wid * SZ / 2)) ** 2 < 1;
-  const bird = a.sp === 'pheasant' && (am === 'small' ? Math.hypot(px - a.x, py - a.y) < s.len * SZ * 0.9 : body);
-  const vital = am === 'slug' && a.sp !== 'pheasant' && Math.hypot(px - v.x, py - v.y) < s.vital * SZ;
-  if (bird || vital) { kill(a); if (a.sp === 'pheasant' && am === 'slug') { a.spoiled = true; toast('仕留めたが、スラッグ弾で肉がほとんど残らない', 3); } else toast(`<b>${a.name}を仕留めた</b>。タップして回収`, 3); }
-  else if (body && a.sp !== 'pheasant') { wound(a); toast(`手負いにした（${a.name}）。血痕を残して逃げた<br>${am === 'small' ? '細粒散弾では大物は倒れない。' : ''}すぐ追うか、時間を置くか`, 3.4); }
+  const near = Math.hypot(px - a.x, py - a.y) < s.len * SZ * 0.9;      // 散弾の粒がかかる範囲
+  const vital = Math.hypot(px - v.x, py - v.y) < s.vital * SZ;
+  // 弾と獣の大きさの相性（GDD §3.1）。kill=倒れる、wound=手負い、spoil=倒れるが肉が残らない
+  let res = 'miss', why = '';
+  if (cls === 'bird') {
+    if (am === 'small') res = near ? 'kill' : 'miss';
+    else if (am === 'large') res = near ? 'kill' : 'miss';
+    else if (am === 'air') res = body ? 'kill' : 'miss';
+    else res = body ? 'spoil' : 'miss';
+  } else if (cls === 'mid') {
+    if (am === 'small') res = near ? (d <= 20 && vital ? 'kill' : 'wound') : 'miss', why = '細粒散弾では中物は倒れにくい。';
+    else if (am === 'air') res = body ? (vital && d <= 20 ? 'kill' : 'wound') : 'miss', why = '空気銃は急所を近くから撃たないと倒れない。';
+    else if (am === 'large') res = near ? (d <= 30 || vital ? 'kill' : 'wound') : 'miss';
+    else res = body ? 'kill' : 'miss';
+  } else {
+    if (am === 'small' || am === 'air') res = body ? 'wound' : 'miss', why = `${AD.full}では大物は倒れない。`;
+    else if (am === 'large') res = body ? (vital && d <= 25 ? 'kill' : 'wound') : 'miss', why = d > 25 ? '大粒散弾は25mを超えると急所でも倒れにくい。' : '';
+    else res = body ? (vital ? 'kill' : 'wound') : 'miss';
+  }
+  if (res === 'kill' || res === 'spoil') {
+    kill(a);
+    if (res === 'spoil') { a.spoiled = true; toast(`仕留めたが、${AD.full}で肉がほとんど残らない`, 3); }
+    else toast(`<b>${a.name}を仕留めた</b>。タップして回収`, 3);
+  } else if (res === 'wound') { wound(a); toast(`手負いにした（${a.name}）。血痕を残して逃げた<br>${why}すぐ追うか、時間を置くか`, 3.4); }
   else { toast('外した', 1.6); logEv(`${a.name}を撃って外した`); }
 }
 function kill(a) {
@@ -684,7 +726,7 @@ function update(dt) {
   $('windTxt').textContent = dirName(S.wind.dir + Math.PI) + 'の風';
   $('windArrow').firstChild.style.transform = `rotate(${S.wind.dir}rad)`;
   $('hp').firstChild.style.width = Math.max(0, h.hp) + '%';
-  $('purse').textContent = `${yen(G.money)}・${G.mode === 'gun' ? AMMO[G.ammo] + G.inv[G.ammo] + '発' : 'くくり罠' + G.inv.snare + '・箱罠' + G.inv.box}・${inSeason() ? '猟期中' : '猟期外（駆除のみ）'}`;
+  $('purse').textContent = `${yen(G.money)}・${G.mode === 'gun' ? gunOf().name + '・' + AMMO[G.ammo] + G.inv[G.ammo] + '発' : 'くくり罠' + G.inv.snare + '・箱罠' + G.inv.box}・${inSeason() ? '猟期中' : '猟期外（駆除のみ）'}`;
   $('place').textContent = TERR[terrain(h.x, h.y)].name + (WD.inBamboo(h.x, h.y) ? '・竹藪' : WD.inBush(h.x, h.y) ? '・藪' : '');
 }
 function stepHunter(ang, power, dt, maxL) {
@@ -695,7 +737,7 @@ function stepHunter(ang, power, dt, maxL) {
   if (!solidAt(nx, ny)) { h.x = nx; h.y = ny; }
   else { let ok = false; for (const off of [0.5, -0.5, 1.0, -1.0, 1.5, -1.5]) { const an = ang + off, qx = h.x + Math.cos(an) * st, qy = h.y + Math.sin(an) * st; if (!solidAt(qx, qy)) { h.x = qx; h.y = qy; ok = true; break; } } if (!ok && maxL) { h.tx = null; toast('岩か幹に阻まれた。少し横をタップ', 1.6); } }
   S.walked += st; h.moving = true;
-  h.stepT -= dt * (0.4 + 0.6 * power); if (h.stepT <= 0) { h.stepT = S.gait === 'walk' ? 0.5 : 0.95; hunterNoise(stepNoise() * (0.55 + 0.45 * power), S.gait); }
+  h.stepT -= dt * (0.4 + 0.6 * power); if (h.stepT <= 0) { h.stepT = S.gait === 'walk' ? 0.5 : 0.95; hunterNoise(stepNoise() * (0.55 + 0.45 * power), S.gait); stepSound(); }
 }
 // ---------- 描画 ----------
 function animalSprite(a) {
@@ -798,7 +840,7 @@ function draw() {
   for (const r of S.rings) { const k = r.t / (r.k === 'shot' ? 1.4 : 0.8); c.strokeStyle = r.k === 'shot' ? `rgba(255,205,120,${0.8 * (1 - k)})` : r.k === 'engine' ? `rgba(225,200,160,${0.45 * (1 - k)})` : `rgba(150,210,255,${0.6 * (1 - k)})`; c.lineWidth = (r.k === 'shot' ? 3 : 1.6) / z; c.beginPath(); c.arc(r.x, r.y, r.R * Math.min(1, k * 1.4), 0, TAU); c.stroke(); }
   for (const r of S.ripples) {
     if (isVisible(r.x, r.y) && r.k !== 'flush') continue;
-    const hear = r.k === 'bark' ? 260 : r.k === 'flee' ? 150 : r.k === 'flush' ? 200 : r.k === 'step' ? 55 : 40, d = Math.hypot(r.x - S.h.x, r.y - S.h.y); if (d > hear) continue;
+    const hear = r.k === 'bark' ? 260 : r.k === 'flee' || r.k === 'charge' ? 150 : r.k === 'flush' ? 200 : r.k === 'step' ? 55 : 40, d = Math.hypot(r.x - S.h.x, r.y - S.h.y); if (d > hear) continue;
     const k = r.t / 1.6, loud = 1 - d / hear, col = r.k === 'bark' || r.k === 'flush' ? '255,214,140' : '244,236,216';
     c.strokeStyle = `rgba(${col},${(0.25 + 0.6 * loud) * (1 - k)})`; c.lineWidth = 1.8 / z;
     c.beginPath(); c.arc(r.x, r.y, 0.6 + r.r * k, 0, TAU); c.stroke();
@@ -826,7 +868,7 @@ function drawEdges(c, z) {
     if (lab) { c.fillStyle = col; c.font = `600 ${11 / z}px sans-serif`; c.textAlign = 'center'; c.fillText(lab, ex - Math.cos(ang) * 17 / z, ey - Math.sin(ang) * 17 / z + 4 / z); }
   };
   for (const a of S.animals) if (!a.fly && a.st !== 'down' && isVisible(a.x, a.y)) put(a.x, a.y, '#f4ecd8', Math.round(Math.hypot(a.x - h.x, a.y - h.y)) + 'm');
-  for (const r of S.ripples) { if (r.t > 0.9 || isVisible(r.x, r.y)) continue; const hear = r.k === 'bark' ? 260 : r.k === 'flee' ? 150 : r.k === 'flush' ? 200 : r.k === 'step' ? 55 : 40; if (Math.hypot(r.x - h.x, r.y - h.y) > hear) continue; put(r.x, r.y, r.k === 'bark' || r.k === 'flush' ? 'rgba(255,214,140,.9)' : 'rgba(244,236,216,.6)', null); }
+  for (const r of S.ripples) { if (r.t > 0.9 || isVisible(r.x, r.y)) continue; const hear = r.k === 'bark' ? 260 : r.k === 'flee' || r.k === 'charge' ? 150 : r.k === 'flush' ? 200 : r.k === 'step' ? 55 : 40; if (Math.hypot(r.x - h.x, r.y - h.y) > hear) continue; put(r.x, r.y, r.k === 'bark' || r.k === 'flush' ? 'rgba(255,214,140,.9)' : 'rgba(244,236,216,.6)', null); }
 }
 function drawFog(ox, oy, z) {
   // FOG.mode: dark=暗く塗る / fade=遮る物のすぐ後ろだけ暗く、先へ行くほど消える / desat=色を抜いて霞ませる / mist=白い靄
@@ -858,7 +900,7 @@ function mark(c, x, y, lv, z) {
   c.fillStyle = col; c.font = `700 ${14 / z}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, x, y + 0.5 / z); c.textBaseline = 'alphabetic';
 }
 function drawAim(c, z) {
-  const a = S.aim.a, v = vitalOf(a), r = aimR(), d = Math.hypot(a.x - S.h.x, a.y - S.h.y);
+  const a = S.aim.a, v = vitalOf(a), r = aimR(), d = Math.hypot(a.x - S.h.x, a.y - S.h.y), RANGE = AMMOD[G.ammo].range;
   const ok = d <= RANGE && (a.fly || (isVisible(a.x, a.y) && losClear(S.h.x, S.h.y, a.x, a.y, S.prone)));
   c.strokeStyle = ok ? 'rgba(255,245,220,.95)' : 'rgba(170,170,170,.9)'; c.lineWidth = 2 / z;
   if (d > RANGE) c.setLineDash([5 / z, 5 / z]);
@@ -872,9 +914,24 @@ function drawAim(c, z) {
 // ---------- 暮らし：日付・お金・猟期・罠・セーブ・拠点 ----------
 const SAVE_KEY = 'wild_harvest_save_v1';
 let G = null;
-const AMMO = { slug: 'スラッグ', small: '細粒' };
+// ---------- 銃と弾（GDD §3.1）----------
+// range=届く距離(m)、spread=狙いの輪の広がり、noise=発砲音が届く距離(m)
+const AMMOD = {
+  small: { name: '細粒', full: '細粒散弾', range: 35, spread: 1.3, desc: '鳥用。35mまで。大物は倒れない' },
+  large: { name: '大粒', full: '大粒散弾', range: 40, spread: 1.15, desc: '中物と近くの大物に。40mまで（大物は25m以内で急所）' },
+  slug: { name: 'スラッグ', full: 'スラッグ弾', range: 60, spread: 1, desc: '大物用の一粒弾。60mまで。鳥は肉が残らない' },
+  air: { name: '空気銃弾', full: '空気銃弾', range: 30, spread: 0.9, desc: '音が小さい。鳥と中物に。30mまで。大物は倒れない' },
+  rifle: { name: 'ライフル弾', full: 'ライフル弾', range: 150, spread: 0.7, desc: '遠くの大物を正確に。150mまで。近いと取り回しにくい' },
+};
+const AMMO = Object.fromEntries(Object.entries(AMMOD).map(([k, v]) => [k, v.name]));
+const GUNS = {
+  air: { name: '空気銃', ammo: ['air'], noise: 70, desc: '発射音が小さく、まわりを驚かせにくい。大物には力不足' },
+  shotgun: { name: '散弾銃', ammo: ['slug', 'large', 'small'], noise: 420, desc: '弾を替えて鳥から大物まで。音が大きい' },
+  rifle: { name: 'ライフル銃', ammo: ['rifle'], noise: 520, desc: '開けた場所の遠い大物に強い。至近距離と藪は苦手。弾が高い' },
+};
+function gunOf() { return GUNS[G.gun || 'shotgun']; }
 const MARKS = ['片耳の欠けた', '背に白い傷のある', '尾の短い', '鼻先に古傷のある', '首の太い'];
-const SHOP = [['slug', 'スラッグ弾', 250, 5, '5発', '猪・鹿などの大物用。60mまで'], ['small', '細粒散弾', 50, 10, '10発', 'キジなどの鳥用。35mまで。大物は倒れない'], ['snare', 'くくり罠', 3000, 1, '1基', '獣道に仕掛ける。猪・鹿'], ['box', '箱罠', 8000, 1, '1基', 'エサで誘う。猪・イノブタ'], ['bait', 'エサ', 500, 1, '1袋', '箱罠を仕掛ける時に使う']];
+const SHOP = [['slug', 'スラッグ弾', 250, 5, '5発', '猪・鹿などの大物用。60mまで'], ['large', '大粒散弾', 80, 10, '10発', '中物と近くの大物に。40mまで'], ['small', '細粒散弾', 50, 10, '10発', 'キジなどの鳥用。35mまで。大物は倒れない'], ['air', '空気銃弾', 10, 50, '50発', '空気銃用。鳥と中物に。30mまで'], ['rifle', 'ライフル弾', 300, 5, '5発', 'ライフル銃用。150mまで'], ['snare', 'くくり罠', 3000, 1, '1基', '獣道に仕掛ける。猪・鹿'], ['box', '箱罠', 8000, 1, '1基', 'エサで誘う。猪・イノブタ'], ['bait', 'エサ', 500, 1, '1袋', '箱罠を仕掛ける時に使う']];
 const DISH = {
   boar: [['f_botan', 'ぼたん鍋', 'warm', 35], ['f_kakuni', '猪の角煮', 'warm', 30], ['f_sanzoku', '猪の山賊焼き', 'focus', 30]],
   deer: [['f_deer_roast', '鹿肉のローストステーキ', 'focus', 30], ['f_deer_tempura', '鹿肉の天ぷら', 'quiet', 25], ['f_deer_katsu', '鹿カツ', 'warm', 30], ['f_deer_tataki', '鹿肉のタタキ', 'focus', 25]],
@@ -895,9 +952,10 @@ function newToday() { G.today = { date: dStr(G), mode: G.mode, ev: [] }; }
 function logEv(t) { if (G && G.today) G.today.ev.push(t); }
 function dexAdd(a, k) { const key = a.look === 'inobuta' ? 'inobuta' : a.sp; const d = G.dex[key] || (G.dex[key] = { seen: 0, taken: 0 }); d[k]++; }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (_) { } }
-function loadSave() { try { const v = localStorage.getItem(SAVE_KEY); return v ? JSON.parse(v) : null; } catch (_) { return null; } }
+function fixSave(g) { if (!g) return g; g.gun = g.gun || 'shotgun'; for (const k of ['large', 'air', 'rifle']) if (g.inv[k] == null) g.inv[k] = 0; if (!GUNS[g.gun].ammo.includes(g.ammo)) g.ammo = GUNS[g.gun].ammo[0]; return g; }
+function loadSave() { try { const v = localStorage.getItem(SAVE_KEY); return v ? fixSave(JSON.parse(v)) : null; } catch (_) { return null; } }
 function newGame(mode) {
-  G = { v: 1, date: [2026, 11, 15], day: 1, money: 20000, inv: { slug: 5, small: 10, snare: 2, box: 0, bait: 0 }, meat: { boar: 0, deer: 0, pheasant: 0 }, hp: 100, buff: null, meal: null, mode, ammo: 'slug', traps: [], pop: [], log: [], dex: {}, today: null, stipend: false, atBase: false, nid: 1 };
+  G = { v: 1, date: [2026, 11, 15], day: 1, money: 20000, inv: { slug: 5, large: 0, small: 10, air: 0, rifle: 0, snare: 2, box: 0, bait: 0 }, meat: { boar: 0, deer: 0, pheasant: 0 }, hp: 100, buff: null, meal: null, mode, gun: 'shotgun', ammo: 'slug', traps: [], pop: [], log: [], dex: {}, today: null, stipend: false, atBase: false, nid: 1 };
   const H = WD.HOMES;
   addPop('deer', 'stag', H.deer[0]); addPop('deer', 'doe', H.deer[1]); addPop('deer', 'doe', H.deer[2]); addPop('deer', 'doe', H.deer[0]);
   addPop('boar', 'boar', H.boar[0]); addPop('boar', 'inobuta', H.boar[1]);
@@ -920,7 +978,10 @@ function repop(chance) {
 function showTool() { const b = $('bTool'); if (!G) return; if (G.mode === 'gun') { b.textContent = `${AMMO[G.ammo]} ${G.inv[G.ammo]}`; b.classList.remove('on'); } else { b.textContent = '罠を置く'; b.classList.add('on'); } }
 $('bTool').onclick = () => {
   if (!S || S.over) return;
-  if (G.mode === 'gun') { G.ammo = G.ammo === 'slug' ? 'small' : 'slug'; showTool(); toast(G.ammo === 'slug' ? 'スラッグ弾：猪・鹿の大物用。60mまで' : '細粒散弾：鳥用。35mまで。大物は倒れない', 2.2); return; }
+  if (G.mode === 'gun') {
+    const L = gunOf().ammo; if (L.length > 1) G.ammo = L[(L.indexOf(G.ammo) + 1) % L.length];
+    whSnd('ammo', { vol: 0.6 }); showTool(); toast(`${AMMOD[G.ammo].full}：${AMMOD[G.ammo].desc}`, 2.4); return;
+  }
   placeTrapUI();
 };
 setInterval(() => { if (G && S && !S.over) showTool(); }, 500);
@@ -945,7 +1006,7 @@ function careUI(type) {
 function setTrap(type, care) {
   closeCard(); G.inv[type]--; if (type === 'box') G.inv.bait--;
   const h = S.h; G.traps.push({ id: G.nid++, type, x: h.x + Math.cos(h.face) * 1.5, y: h.y + Math.sin(h.face) * 1.5, care, caught: null, day: G.day });
-  S.min += care ? 20 : 5; h.trapT = 2; hunterNoise(8, 'stalk'); showTool();
+  S.min += care ? 20 : 5; h.trapT = 2; hunterNoise(8, 'stalk'); whSnd('trap', { vol: 0.7 }); showTool();
   toast(`${type === 'snare' ? 'くくり罠' : '箱罠'}を${care ? '丁寧に' : '手早く'}仕掛けた`, 2.2);
   logEv(`${type === 'snare' ? 'くくり罠' : '箱罠'}を${TERR[terrain(h.x, h.y)].name}に仕掛けた`);
 }
@@ -970,7 +1031,7 @@ function release(a) {
 }
 // ---- 小屋 ----
 function enterBase() {
-  if (!S || S.over) return; S.over = true; closeMap(); if (stick) stickEnd(); $('bHut').classList.remove('show');
+  if (!S || S.over) return; S.over = true; whSnd('door', { vol: 0.7 }); closeMap(); if (stick) stickEnd(); $('bHut').classList.remove('show');
   const h = S.h, msg = [];
   if (h.carry) {
     const a = h.carry, k = a.sp, fk = freshK(a), n = Math.max(1, Math.round(PORTION[k] * fk));
@@ -1027,8 +1088,10 @@ const RENDER = {
   },
   sleep() {
     const next = inSeason() ? '2月16日（猟期の終わり）' : '11月15日（猟期の始まり）';
-    return `<p>明日の猟法</p><div class="row"><button class="btn ${G.mode === 'gun' ? 'on' : ''}" data-a="mode" data-k="gun">銃猟</button><button class="btn ${G.mode === 'trap' ? 'on' : ''}" data-a="mode" data-k="trap">罠猟</button></div>
+    const gunRow = G.mode === 'gun' ? `<p>持って行く銃</p><div class="row">${Object.entries(GUNS).map(([k, g]) => `<button class="btn ${(G.gun || 'shotgun') === k ? 'on' : ''}" data-a="gun" data-k="${k}">${g.name}</button>`).join('')}</div><p class="fine">${gunOf().desc}。弾：${gunOf().ammo.map(x => `${AMMOD[x].full} ${G.inv[x]}発`).join('・')}</p>` : '';
+    return `<p>明日の猟法</p><div class="row"><button class="btn ${G.mode === 'gun' ? 'on' : ''}" data-a="mode" data-k="gun">銃猟</button><button class="btn ${G.mode === 'trap' ? 'on' : ''}" data-a="mode" data-k="trap">罠猟</button></div>${gunRow}
       <p class="fine">山に仕掛けた罠：${G.traps.length}基（このエリアは4基まで）</p>
+      <p>効果音</p><div class="row"><button class="btn ${WHS.on ? 'on' : ''}" data-a="snd" data-k="on">あり</button><button class="btn ${WHS.on ? '' : 'on'}" data-a="snd" data-k="off">なし</button></div>
       <button class="btn on wide" data-a="sleep">寝る（翌朝へ）</button>
       <button class="btn wide" data-a="rest" ${G.traps.length ? 'disabled' : ''}>次の節目まで休む（→${next}）</button>
       <p class="fine">${G.traps.length ? '罠を全部回収すると、休むを選べる。' : '休んでいる間は活動費は出ない。手負いの獣は弱りきり、山の獣は増える。'}</p>
@@ -1038,9 +1101,11 @@ const RENDER = {
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) baseTab(b.dataset.t); };
 $('baseBody').onclick = e => {
   const b = e.target.closest('button[data-a]'); if (!b || b.disabled) return; const k = b.dataset.k;
-  if (b.dataset.a === 'cook') { const d = DISH[k].find(x => x[1] === b.dataset.n); G.meat[k]--; G.meal = { name: d[1], buff: d[2], hp: d[3] }; logEv(`夕食は${d[1]}`); baseMsg = []; save(); baseTab('cook'); }
-  if (b.dataset.a === 'buy') { const it = SHOP.find(x => x[0] === k); G.money -= it[2] * it[3]; G.inv[k] += it[3]; logEv(`${it[1]}を${it[4]}買った`); save(); baseTab('shop'); }
+  if (b.dataset.a === 'cook') { const d = DISH[k].find(x => x[1] === b.dataset.n); G.meat[k]--; whSnd('pot', { vol: 0.7 }); G.meal = { name: d[1], buff: d[2], hp: d[3] }; logEv(`夕食は${d[1]}`); baseMsg = []; save(); baseTab('cook'); }
+  if (b.dataset.a === 'buy') { const it = SHOP.find(x => x[0] === k); G.money -= it[2] * it[3]; whSnd('coins', { vol: 0.7 }); G.inv[k] += it[3]; logEv(`${it[1]}を${it[4]}買った`); save(); baseTab('shop'); }
+  if (b.dataset.a === 'snd') { whSetSound(k === 'on'); baseTab('sleep'); }
   if (b.dataset.a === 'mode') { G.mode = k; G.today.mode = k; save(); baseTab('sleep'); }
+  if (b.dataset.a === 'gun') { G.gun = k; G.ammo = GUNS[k].ammo.find(x => G.inv[x] > 0) || GUNS[k].ammo[0]; save(); baseTab('sleep'); }
   if (b.dataset.a === 'sleep') sleep();
   if (b.dataset.a === 'rest') restUntil();
   if (b.dataset.a === 'title') toTitle();
