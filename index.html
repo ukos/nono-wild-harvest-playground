@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>猟 ― WILD HARVEST</title>
-<meta name="claude:search" content="縦長スマホ向け狩猟ゲーム。本州編（里山・沢・尾根・深山）と北海道編（雪の牧草地・針葉樹林・湿原・凍った沢・雪原高地、体温と吹雪、横風の狙撃）の各エリア（400m×600m）を真上から見て猟師が歩き、木や竹藪で遮られた先は影になって見えない。見えない獣は音の波紋で気配だけ分かり、匂いは風下へ粒になって流れる。双眼鏡、伏せ、足跡読み、構えて撃つ。ステルス、ハンティングRPG。">
+<meta name="claude:search" content="縦長スマホ向け狩猟ゲーム。本州編（里山・沢・尾根・深山）と北海道編（雪の牧草地・針葉樹林・湿原・凍った沢・雪原高地、体温と吹雪、横風の狙撃）と四国編（清流・ミカン段々畑・ヌタ場・スギ尾根、雨と霧、罠の見回り、猟犬、背負子）の各エリア（400m×600m）を真上から見て猟師が歩き、木や竹藪で遮られた先は影になって見えない。見えない獣は音の波紋で気配だけ分かり、匂いは風下へ粒になって流れる。双眼鏡、伏せ、足跡読み、構えて撃つ。ステルス、ハンティングRPG。">
 <style>
   html,body{margin:0;height:100%;background:#0d110b;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:#f4ecd8}
   canvas{display:block;width:100vw;height:100vh;height:100dvh}
@@ -15,7 +15,7 @@
   #wind{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;text-shadow:0 1px 2px #000}
   #windArrow{width:34px;height:34px;border-radius:50%;background:#0007;display:grid;place-items:center;border:1.5px solid #f4ecd880}
   #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 74px);transform:translateX(-50%);background:#161510e6;border:1px solid #f4ecd84d;border-radius:14px;padding:8px 14px;font-size:14px;line-height:1.55;max-width:88vw;width:max-content;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
-  #toast.on{opacity:1}body.hk #toast{top:calc(env(safe-area-inset-top) + 196px)}#windTxt{white-space:nowrap}
+  #toast.on{opacity:1}body.hk #toast{top:calc(env(safe-area-inset-top) + 196px)}body.sk #toast{top:calc(env(safe-area-inset-top) + 178px)}#windTxt{white-space:nowrap}
   #bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:10px;justify-content:center;background:linear-gradient(#0000,#000b)}
   .btn{appearance:none;border:1.5px solid #f4ecd8a0;background:#25241ce6;color:#f4ecd8;font:600 15px/1 inherit;font-family:inherit;border-radius:24px;min-width:92px;height:48px;padding:0 16px;box-shadow:0 2px 8px #0008}
   .btn.on{background:#d9a441;color:#1b1a14;border-color:#d9a441}
@@ -23,7 +23,7 @@
   .ov .in{max-width:460px;width:100%;background:#1c1a14;border:1px solid #f4ecd84d;border-radius:18px;padding:20px 20px 18px;box-shadow:0 10px 40px #000}
   .ov h1,.ov h2{font-size:19px;margin:0 0 6px}.ov .sub{font-size:12px;color:#bfb49a;margin-bottom:10px}
   .ov ul{padding-left:18px;margin:0 0 14px;font-size:14px;line-height:1.65}.ov p{font-size:14px;line-height:1.65;margin:0 0 14px}
-  .row{display:flex;justify-content:center;gap:10px}
+  .row{display:flex;justify-content:center;gap:10px}#cardRow{flex-wrap:wrap}
   #card{display:none}#card.on{display:flex}
   #cardImg{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin-bottom:12px;display:block}
   .fine{color:#bfb49a;font-size:12px}
@@ -31,7 +31,7 @@
   #loading{margin:0 0 14px}#loadTrack{height:6px;border-radius:3px;background:#0008;overflow:hidden}#loadBar{height:100%;width:0;background:#d9a441;transition:width .2s}#loadTxt{font-size:12px;color:#bfb49a;margin-top:6px}
   .btn:disabled{opacity:.45}
   #help{display:none;z-index:65}#card{z-index:80}
-  #hkHud{display:none;margin-top:6px;pointer-events:auto}body.hk #hkHud{display:block}
+  #hkHud{display:none;margin-top:6px;pointer-events:auto}body.hk #hkHud,body.sk #hkHud{display:block}body.sk #tRow{display:none}
   .gauge{display:flex;align-items:center;gap:6px;font-size:11px;color:#e8dcc0;text-shadow:0 1px 2px #000;margin-top:3px}.gauge b{display:block;width:84px;height:5px;border-radius:3px;background:#0008;overflow:hidden;flex:none}.gauge i{display:block;height:100%;width:50%}
   #wBar{background:#6fb3e8}#wxTxt{font-size:11px;color:#d6e6f2;margin-top:3px;text-shadow:0 1px 2px #000}
   #bTea{height:32px;min-width:0;padding:0 12px;font-size:12px;border-radius:16px;margin-top:5px}
@@ -60,6 +60,10 @@
   #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#f4ecd8d9;border:2px solid #d9a441;box-shadow:0 2px 6px #0009;pointer-events:none}
   #stick.on{border-color:#d9a441}
   #bMap{position:fixed;right:22px;bottom:calc(env(safe-area-inset-bottom) + 100px);width:64px;height:64px;min-width:0;padding:0;border-radius:50%;font-size:14px}
+  #bTrap,#bDog{position:fixed;right:22px;width:64px;height:64px;min-width:0;padding:0;border-radius:50%;font-size:13px;line-height:1.25;display:none}#bTrap{bottom:calc(env(safe-area-inset-bottom) + 174px)}#bDog{bottom:calc(env(safe-area-inset-bottom) + 248px)}body.sk #bTrap,body.sk #bDog{display:block}#bDog.on{background:#d96a34;border-color:#d96a34;color:#fff}body.menu #bTrap,body.menu #bDog{visibility:hidden}
+  #tabs [data-t=dry]{display:none}body.sk #tabs [data-t=dry]{display:block}
+  .nb.sk{background:#efe6cf url(assets/sk/journal_page.jpg) center/100% 100%;padding:18px 22px;min-height:300px}.chap{display:flex;gap:6px;margin:0 0 -2px 14px}.chap button{appearance:none;border:0;background:#8a6a42;color:#f7ecd2;font:600 15px inherit;font-family:inherit;width:52px;height:40px;border-radius:12px 12px 0 0}.chap button.on{background:#efe6cf;color:#3a3226}
+  .tl{margin:6px 0;font-size:13px;line-height:1.5}.tl i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}.pins{width:100%;display:block;margin:2px 0 6px}.jimg{width:100%;border-radius:6px;display:block;margin-bottom:8px}.mini{appearance:none;border:1.5px solid #8a7650;background:#fff6;color:#3a3226;border-radius:18px;height:36px;padding:0 14px;font:600 13px inherit;font-family:inherit}
   #mapOv{position:fixed;inset:0;z-index:50;display:none;background:#0d110bf2;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px)}
   #mapOv.on{display:flex}
   #mapCv{flex:1;width:100%;min-height:0;display:block}
@@ -68,11 +72,11 @@
 </head>
 <body class="menu">
 <canvas id="cv"></canvas>
-<div id="hud"><div><div id="clock">11月15日 06:40 朝</div><div id="place"></div><div id="hp"><i></i></div><div id="hkHud"><div class="gauge"><b><i id="tBar"></i></b><span id="tTxt"></span></div><div class="gauge"><b><i id="wBar"></i></b><span id="wTxt"></span></div><div id="wxTxt"></div><button class="btn" id="bTea">お茶</button></div><div id="purse"></div></div>
+<div id="hud"><div><div id="clock">11月15日 06:40 朝</div><div id="place"></div><div id="hp"><i></i></div><div id="hkHud"><div class="gauge" id="tRow"><b><i id="tBar"></i></b><span id="tTxt"></span></div><div class="gauge"><b><i id="wBar"></i></b><span id="wTxt"></span></div><div id="wxTxt"></div><button class="btn" id="bTea">お茶</button></div><div id="purse"></div></div>
 <div id="wind"><span id="windTxt">西の風</span><div id="windArrow"><svg width="20" height="20" viewBox="-10 -10 20 20"><path d="M-7 0H6M2-4L7 0L2 4" stroke="#f4ecd8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div></div>
 <div id="toast"></div>
 <div id="bar"><button class="btn" id="bGait">歩く</button><button class="btn" id="bProne">伏せる</button><button class="btn" id="bBino">双眼鏡</button><button class="btn" id="bTool">弾</button></div>
-<button class="btn" id="bMap">地図</button>
+<button class="btn" id="bMap">地図</button><button class="btn" id="bTrap">罠</button><button class="btn" id="bDog">トラ</button>
 <div id="mapOv"><canvas id="mapCv"></canvas><div id="mapCap">里山・畑際（400m×600m）。獣の居場所は地図には出ない</div><button class="btn on" id="bMapClose" style="min-width:160px">閉じる</button></div>
 <div id="stick"><div id="knob"></div></div>
 <div id="dbg">ここにタップの受け取り状況が出ます</div>
@@ -81,13 +85,13 @@
 <div class="ov on" id="title"><div class="in tin"><img src="assets/logo.jpg" alt="猟 WILD HARVEST" class="logo">
   <div id="loading"><div id="loadTrack"><div id="loadBar"></div></div><div id="loadTxt">絵を読み込んでいます…</div></div>
   <div class="col" id="tBtns" style="display:none"><button class="btn on" id="tCont">つづきから</button><button class="btn" id="tNew">はじめから</button><button class="btn" id="tHelp">遊び方</button></div>
-  <p class="fine">本州編・北海道編　NONO GAMES</p></div></div>
+  <p class="fine">本州編・北海道編・四国編　NONO GAMES</p></div></div>
 <div class="ov" id="base"><div class="in bin"><img id="baseImg" alt="" class="bimg"><h2 id="baseH"></h2><p id="baseStat" class="fine"></p>
-  <div id="tabs"><button data-t="cook">料理</button><button data-t="shop">補充</button><button data-t="log">日誌</button><button data-t="dex">図鑑</button><button data-t="sleep">寝る</button></div>
+  <div id="tabs"><button data-t="cook">料理</button><button data-t="shop">補充</button><button data-t="dry">干す</button><button data-t="log">日誌</button><button data-t="dex">図鑑</button><button data-t="sleep">寝る</button></div>
   <div id="baseBody"></div></div></div>
 <div class="ov" id="help"><div class="in">
   <h1>遊び方</h1>
-  <div class="sub">本州編は11月15日、北海道編は12月1日から。記録は編ごとに別</div>
+  <div class="sub">本州編と四国編は11月15日、北海道編は12月1日から。記録は編ごとに別</div>
   <ul>
     <li>左下の<b>スティック</b>を倒した方へ歩く。地面を<b>タップ</b>してもその場所へ歩く。足跡・血痕・ヌタ場・掘り起こし跡・食痕はタップで調べる。</li>
     <li>見えるのは<b>猟師の目に入る範囲だけ</b>。木・藪・竹・岩の向こうは影になる。</li>
@@ -114,6 +118,17 @@
     <li>大物は<b>ソリ</b>で引く。雪の上はよく滑り、林や岩場は重い。<b>スノーシュー</b>（補充で買う）があると深雪で遅くならない。</li>
     <li>エゾリス・エゾフクロウ・コハクチョウ・オジロワシは<b>観察だけ</b>。長押しで3秒見つめるとスケッチが日誌に残る。</li>
     <li>アライグマは特定外来生物で一年中駆除でき、報奨金3,000円。キタキツネは記録だけで料理にしない。夜は<b>銃の結露</b>を拭いておく。</li>
+  </ul>
+  <h2>四国編</h2>
+  <ul>
+    <li><b>清流河原・林道 → ミカン段々畑 → 谷底のヌタ場 → スギ植林・尾根</b>の4エリア。軽トラは林道のゲートまで。銃と罠を両方持って山へ入る。</li>
+    <li><b>斜面</b>：地面の線（等高線）の間が狭いほど急。登りは遅く疲れ、下りや雨の日は<b>足を滑らせる</b>。忍び足なら滑りにくい。</li>
+    <li><b>雨</b>は足音と銃声を消し、獣に寄りやすい。ただし斜面が滑り、照準が悪くなり、足跡が流れる。大雨のあとは<b>沢が増水</b>し、濁流では流される。<b>霧</b>は見通しを奪い、尾根では道を外れると地図の現在地が消える。<b>乾いた風</b>の日は落ち葉がよく鳴る。</li>
+    <li><b>トラ（四国犬）</b>：そばにいる時、見えない獣の方へ鼻を上げて教える。右下の「行け」で放すと、<b>猪は吠えて足止め</b>し、<b>鹿はこちらへ追い出す</b>。大物や手負いは犬がけがをしやすい。もう一度押すと呼び戻す。</li>
+    <li><b>罠</b>：右下の「罠」で足元に仕掛ける（くくり罠12基・箱罠3基まで）。<b>くくり罠は24時間、箱罠は12時間</b>のうちに見回る。早いと肉の状態がよく、遅れると傷んで、そのうち逃げられる。空弾き・ワイヤーの傷み・倒れた札も見回って直す。</li>
+    <li><b>運ぶ</b>：<b>背負子</b>は登れるが滑りやすく、<b>引きずる</b>と下りは速いが登りは進まない。右下のボタンで替える。</li>
+    <li>段々畑の<b>集落の人</b>（14時まで）は大物の居場所を教えてくれる。尾根の奥には<b>石祠</b>がある。</li>
+    <li>夜は肉を<b>干す</b>と干し肉になり、山で食べて体力を戻せる。日誌の「罠」の章で、見回りが要る罠が分かる。</li>
   </ul>
   <div class="row"><button class="btn on" id="bStart" style="min-width:160px">閉じる</button></div>
 </div></div>

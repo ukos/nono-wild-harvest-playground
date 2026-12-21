@@ -161,3 +161,18 @@ function whWind(k) {
   }
   const t = ac.currentTime; WHWIND.g.gain.setTargetAtTime(0.32 * k, t, 0.8); WHWIND.f.frequency.setTargetAtTime(280 + 700 * k + 120 * Math.sin(t * 0.7), t, 0.5);
 }
+
+/* ---- 四国編：雨の音（葉を打つ高い雑音と、低い地鳴り） ---- */
+const WHRAIN = { g: null };
+function whRain(k) {
+  if (!WHS.ac || !WHS.on) { if (WHRAIN.g) WHRAIN.g.gain.value = 0; return; }
+  const ac = WHS.ac;
+  if (!WHRAIN.g) {
+    if (!k) return;
+    const n = ac.createBufferSource(); n.buffer = sfxNoise(ac, 3); n.loop = true;
+    const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1700;
+    const f2 = ac.createBiquadFilter(); f2.type = 'lowpass'; f2.frequency.value = 7500;
+    const g = ac.createGain(); g.gain.value = 0; n.connect(f); f.connect(f2); f2.connect(g); g.connect(WHS.master); n.start(); WHRAIN.g = g;
+  }
+  WHRAIN.g.gain.setTargetAtTime(0.11 * k, ac.currentTime, 1.2);
+}
