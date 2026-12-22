@@ -956,7 +956,7 @@ function fire() {
 }
 function kill(a) {
   a.st = 'down'; a.fly = null; a.tx = null; a.age = 0; a.dressed = false;
-  if (a.trap) { a.trap.caught = null; a.trap = null; }
+  if (a.trap) { if (isSK()) { trapGo(a.trap, 'TAKE', { a }); a.trap.seenSt = a.trap.st; } else a.trap.caught = null; a.trap = null; }
   G.pop = G.pop.filter(p => p.id !== a.pid); dexAdd(a, 'taken'); logEv(`${a.name}を仕留めた`); if (isSK()) skKilled(a);
   if (SP[a.sp].cls === 'bird') S.feathers.push({ x: a.x, y: a.y, rot: rnd() * TAU });
   if (BOUNTY[a.sp]) logEv(`${a.name}は特定外来生物。報奨金の対象`);
@@ -1018,7 +1018,7 @@ function update(dt) {
   for (const a of S.animals) { think(a, dt, false); if (!a.seenC && !a.fly && a.st !== 'down' && isVisible(a.x, a.y)) { a.seenC = 1; dexAdd(a, 'seen');
     // ヒグマはその日初めて目にした時に、立ち止まって考える間を取る
     if (a.sp === 'higuma' && !S.bearSeen && a.st !== 'trapped') { S.bearSeen = true; const d = Math.round(Math.hypot(a.x - h.x, a.y - h.y)); S.h.tx = null; logEv(`ヒグマを${d}m先に見た`); card('assets/hk/card_bear.jpg', `ヒグマだ（${d}m）`, `${d < 30 ? '近い。' : ''}まだこちらに気づいていないかもしれない。風下を保ち、背中を見せずに離れるか、確実に仕留められる距離と射線を選ぶ。<br>手負いにすると、向かってくる。`, [['息をひそめる', closeCard]]); return; } } }
-  if (isSK()) { skSightCard(); updateDog(dt); if (S.over) return; }
+  if (isSK()) { trapClock(dt); skSightCard(); updateDog(dt); if (S.over) return; }
   tryAim(); if (S.aim && S.aim.a) { S.aim.t += dt; S.aim.still += dt; }
   if (S.sketch) { const K = S.sketch, a = K.a; if (!press || a.fly || a.st === 'flee' || !S.animals.includes(a) || !isVisible(a.x, a.y)) { toast(`${a.name}は行ってしまった`, 1.6); S.sketch = null; } else { K.t += dt; if (K.t >= 3) { const first = !G.sketch[a.sp]; G.sketch[a.sp] = (G.sketch[a.sp] || 0) + 1; whSnd('page', { vol: 0.7 }); toast(`<b>${a.name}をスケッチした</b>${first ? '。日誌に新しいページが増えた' : ''}`, 2.6); logEv(`${a.name}をスケッチした`); S.sketch = null; press = null; } } }
   for (const r of S.ripples) r.t += dt; S.ripples = S.ripples.filter(r => r.t < 1.6);
@@ -1167,7 +1167,7 @@ function draw() {
   // ススキ（伏せていない時は猟師より下）
   const drawGrass = () => { for (const g of WD.grass) if (inV(g.x, g.y, g.r * 1.4)) spr(c, g.spr, g.x, g.y, g.r * 1.9, g.rot); };
   if (!S.prone) drawGrass();
-  for (const t of G.traps) if ((t.area || 'satoyama') === S.area && inV(t.x, t.y, 2)) spr(c, t.type === 'snare' ? (t.care ? 'snare_hidden' : 'snare') : (t.caught ? 'boxtrap_closed' : 'boxtrap_open'), t.x, t.y, t.type === 'snare' ? 1.8 : 2.6, t.type === 'box' ? 0 : 0.4);
+  for (const t of G.traps) if ((t.area || 'satoyama') === S.area && inV(t.x, t.y, 2)) spr(c, t.type === 'snare' ? (t.care ? 'snare_hidden' : 'snare') : (t.caught || (isSK() && t.st !== 'ARMED') ? 'boxtrap_closed' : 'boxtrap_open'), t.x, t.y, t.type === 'snare' ? 1.8 : 2.6, t.type === 'box' ? 0 : 0.4);
   if (isSK()) for (const t of G.traps) if (t.area === S.area && t.sign && inV(t.x, t.y, 3)) spr(c, 'wanatag', t.x + (t.type === 'box' ? 1.9 : 1.4), t.y - 0.6, 1.5, 0);
   for (const a of S.animals) { if (a.fly || !isVisible(a.x, a.y)) continue; drawAnimal(c, a); }
   if (isSK()) { skDrawSpots(c, inV, z); drawDog(c, z); }
@@ -1377,7 +1377,7 @@ function newToday() { G.today = { date: dStr(G), mode: G.mode, ev: [] }; }
 function logEv(t) { if (G && G.today) G.today.ev.push(t); }
 function dexAdd(a, k) { const key = a.look === 'inobuta' ? 'inobuta' : a.sp; if (!G.dex) G.dex = {}; const d = G.dex[key] || (G.dex[key] = { seen: 0, taken: 0 }); d[k]++; }
 function save() { try { localStorage.setItem(saveKey(G.cart), JSON.stringify(G)); } catch (_) { } }
-function fixSave(g) { if (!g) return g; if (g.cart) { g.dex = g.dex || {}; g.sketch = g.sketch || {}; if (!GUNS[g.gun].ammo.includes(g.ammo)) g.ammo = GUNS[g.gun].ammo[0]; return g; } g.gun = g.gun || 'shotgun'; g.pop = g.pop || []; g.traps = g.traps || []; g.meat = g.meat || {}; g.inv = g.inv || {}; for (const k of ['bear', 'badger', 'dove', 'bird']) if (g.meat[k] == null) g.meat[k] = 0; for (const p of g.pop) p.area = p.area || 'satoyama'; for (const t of g.traps) t.area = t.area || 'satoyama'; if ((g.v || 1) < 2) { const G0 = G; G = g; fillPop(); G = G0; g.v = 2; } for (const k of ['large', 'air', 'rifle']) if (g.inv[k] == null) g.inv[k] = 0; if (!GUNS[g.gun].ammo.includes(g.ammo)) g.ammo = GUNS[g.gun].ammo[0]; return g; }
+function fixSave(g) { if (!g) return g; if (g.cart === 'sk') trapMigrate(g); if (g.cart) { g.dex = g.dex || {}; g.sketch = g.sketch || {}; if (!GUNS[g.gun].ammo.includes(g.ammo)) g.ammo = GUNS[g.gun].ammo[0]; return g; } g.gun = g.gun || 'shotgun'; g.pop = g.pop || []; g.traps = g.traps || []; g.meat = g.meat || {}; g.inv = g.inv || {}; for (const k of ['bear', 'badger', 'dove', 'bird']) if (g.meat[k] == null) g.meat[k] = 0; for (const p of g.pop) p.area = p.area || 'satoyama'; for (const t of g.traps) t.area = t.area || 'satoyama'; if ((g.v || 1) < 2) { const G0 = G; G = g; fillPop(); G = G0; g.v = 2; } for (const k of ['large', 'air', 'rifle']) if (g.inv[k] == null) g.inv[k] = 0; if (!GUNS[g.gun].ammo.includes(g.ammo)) g.ammo = GUNS[g.gun].ammo[0]; return g; }
 function loadSave(cart) { try { const v = localStorage.getItem(saveKey(cart)); if (!v) return null; const g = JSON.parse(v); if (cart) g.cart = cart; return fixSave(g); } catch (_) { return null; } }
 function newGameHK(mode) {
   G = { v: 2, cart: 'hk', date: [2026, 12, 1], day: 1, money: 20000, inv: { slug: 5, large: 0, small: 10, air: 0, rifle: 10, snare: 2, box: 1, bait: 2, snowshoe: 0 }, meat: { ezoshika: 0, higuma: 0, hare: 0, kamo: 0, tanuki: 0 }, hp: 100, buff: null, meal: null, mode, gun: 'rifle', ammo: 'rifle', traps: [], pop: [], log: [], dex: {}, sketch: {}, today: null, stipend: false, atBase: false, nid: 1, gunCare: false, gunReady: true };
@@ -1473,7 +1473,7 @@ function stopKill(a) {
 }
 function release(a) {
   const p = G.pop.find(q => q.id === a.pid); if (p) p.learned = true;
-  if (a.trap) a.trap.caught = null; S.animals.splice(S.animals.indexOf(a), 1);
+  if (a.trap) { if (isSK()) trapGo(a.trap, 'RELEASE'); else a.trap.caught = null; } S.animals.splice(S.animals.indexOf(a), 1);
   toast(`${a.name}を逃がした。罠を覚えたかもしれない`, 2.4); logEv(`罠にかかった${a.name}を逃がした`);
 }
 // ---- 小屋 ----
@@ -1837,55 +1837,88 @@ function skPlaceTrap() {
   for (const k of ['snare', 'box']) if (G.inv[k] > 0 && n(k) < TRL[k].max) opts.push([`${TRL[k].n}（残り${G.inv[k]}）`, () => skCare(k)]);
   if (!opts.length) { toast(G.inv.snare + G.inv.box > 0 ? 'これ以上は仕掛けられない（くくり罠12・箱罠3まで）' : '罠を持っていない。小屋で補充する', 2.2); return; }
   opts.push(['やめる', closeCard]);
-  card(G.trapTip ? '' : 'assets/sk/card_snare.jpg', '罠を仕掛ける', `足元に仕掛け、「わな」の札を立てる。獣道（足跡の線）・ヌタ場・掘り起こし跡の近くほどかかりやすい。<br><b>くくり罠</b>は24時間、<b>箱罠</b>は12時間のうちに見回る。遅れると肉が傷み、逃げられる。${G.trapTip ? '' : '<br>くくり罠は12基、箱罠は3基まで同時に仕掛けられる。'}`, opts); G.trapTip = true;
+  card(G.trapTip ? '' : 'assets/sk/card_snare.jpg', '罠を仕掛ける', `足元に仕掛け、「わな」の札を立てる。獣道（足跡の線）・ヌタ場・掘り起こし跡の近くほどかかりやすい。<br><b>くくり罠</b>は24時間、<b>箱罠</b>は12時間のうちに見回る。遅れると肉が傷み、放っておくと失う。${G.trapTip ? '' : '<br>くくり罠は12基、箱罠は3基まで同時に仕掛けられる。'}`, opts); G.trapTip = true;
 }
 function skCare(type) { if (type === 'box' && G.inv.bait <= 0) { closeCard(); toast('箱罠にはエサが要る。小屋で補充する', 2.2); return; } card('', TRL[type].n, '偽装は？ 落ち葉や土で丁寧に隠すほど時間はかかるが、見破られにくく、空弾きも減る。', [['手早く（5分）', () => skSetTrap(type, false)], ['丁寧に（20分）', () => skSetTrap(type, true)]]); }
 function skSetTrap(type, care) {
   closeCard(); G.inv[type]--; if (type === 'box') G.inv.bait--; const h = S.h, tn = TERR[terrain(h.x, h.y)].name;
   // ワイヤーの傷みは手持ちの古い物から使う
   const wear = type === 'snare' ? (G.wires || (G.wires = [])).shift() || 0 : 0;
-  G.traps.push({ id: G.nid++, area: S.area, type, x: h.x + Math.cos(h.face) * 1.5, y: h.y + Math.sin(h.face) * 1.5, care, caught: null, day: G.day, st: 'armed', sign: true, wear, seen: absH(), at: tn });
+  const t = { id: G.nid++, area: S.area, type, x: h.x + Math.cos(h.face) * 1.5, y: h.y + Math.sin(h.face) * 1.5, care, caught: null, day: G.day, st: 'UNSET', sign: true, wear, seen: absH(), at: tn }; trapGo(t, 'SET'); t.seenSt = t.st; G.traps.push(t);
   passMinutes(care ? 20 : 5); h.trapT = 2; hunterNoise(8, 'stalk'); whSnd('trap', { vol: 0.7 }); toast(`${TRL[type].n}を${care ? '丁寧に' : '手早く'}仕掛け、札を立てた`, 2.2); logEv(`${TRL[type].n}を${WD.name}（${tn}）に仕掛けた`);
 }
-const lateOf = t => absH() - t.caught.at > TRL[t.type].chk;
+// ---- 罠のステートマシン ----
+// 状態を変えられるのは trapGo だけ。表にない移り方は受け付けない
+const TRAP_FSM = {
+  UNSET: { SET: 'ARMED' },
+  ARMED: { MISFIRE: 'SPRUNG_EMPTY', CATCH: 'CAUGHT_FRESH', RETRIEVE: 'RETRIEVED' },
+  SPRUNG_EMPTY: { RESET: 'ARMED', RETRIEVE: 'RETRIEVED' },
+  CAUGHT_FRESH: { LATE: 'CAUGHT_OVERDUE', TAKE: 'SPRUNG_EMPTY', RELEASE: 'SPRUNG_EMPTY' },
+  CAUGHT_OVERDUE: { ABANDON: 'ESCAPED_OR_SPOILED', TAKE: 'SPRUNG_EMPTY', RELEASE: 'SPRUNG_EMPTY' },
+  ESCAPED_OR_SPOILED: { RESET: 'ARMED', RETRIEVE: 'RETRIEVED' },
+  RETRIEVED: {}
+};
+const TRAP_NAME = { ARMED: '仕掛け中', SPRUNG_EMPTY: '空弾き', CAUGHT_FRESH: 'かかっていた', CAUGHT_OVERDUE: 'かかっていた（遅れ）', ESCAPED_OR_SPOILED: '逃げられた・傷んだ' };
+const LOSE = 2.2; // 見回り目安の何倍で失うか（くくり罠 約53時間、箱罠 約26時間）
+// 状態に入る時の処理。d は出来事ごとの中身
+const TRAP_ON = {
+  SET(t) { t.why = null; }, RESET(t) { t.why = null; t.lost = null; t.day = G.day; },
+  MISFIRE(t) { t.why = '踏み板だけ落ちて、獲物はいない。'; t.wear += 0.4; },
+  CATCH(t, d) { t.caught = d; },
+  LATE(t) { const a = trapAnimal(t); if (a) a.overdue = true; },
+  TAKE(t, d) { const a = d.a, hrs = d.now - t.caught.at; a.byTrap = t.type; a.overdue = d.from === 'CAUGHT_OVERDUE'; a.bonus = !a.overdue && hrs <= TRL[t.type].chk / 2; a.trapQ = a.overdue ? 'もがいて弱り、肉が傷み始めている' : a.bonus ? 'かかって間もない。肉の状態がとてもいい' : ''; t.caught = null; t.why = '獲物を取ったあとで、仕掛け直しが要る。'; t.wear += a.sp === 'oboar' ? 1.5 : 1; },
+  RELEASE(t) { t.caught = null; t.why = '獲物を逃がしたあとで、仕掛け直しが要る。'; t.wear += 0.5; },
+  // 放っておくと、くくり罠はワイヤーを切って逃げられ、箱罠は中で死んで肉がだめになる
+  ABANDON(t) {
+    const c = t.caught, a = trapAnimal(t), spoiled = t.type === 'box', p = G.pop.find(q => q.id === c.pid); t.lost = { k: spoiled ? 'spoiled' : 'escaped', n: c.name }; t.caught = null;
+    if (spoiled) { G.pop = G.pop.filter(q => q.id !== c.pid); if (a) { a.trap = null; for (const L of animalLists()) { const i = L.indexOf(a); if (i >= 0) L.splice(i, 1); } } t.why = `<b>${c.name}が箱罠の中で死んでいた。</b>見回りが遅れ、肉はもう食べられない。<br>土に埋めて、手を合わせた。`; }
+    else { if (p) p.learned = true; if (a) { a.trap = null; a.learned = true; a.overdue = false; a.st = 'feed'; a.alert = 3; a.threat = { x: t.x, y: t.y + 1 }; } t.wear += 1.5; t.why = `<b>${c.name}がかかっていたが、ワイヤーを引きちぎって逃げた。</b>見回りが遅れた。`; }
+  },
+  RETRIEVE(t) { G.traps.splice(G.traps.indexOf(t), 1); }
+};
+const animalLists = () => S ? [S.animals, ...Object.values(S.cache || {}).map(c => c.animals)] : [];
+function trapAnimal(t) { for (const L of animalLists()) { const a = L.find(o => o.trap === t && o.st === 'trapped'); if (a) return a; } return null; }
+function trapGo(t, ev, d) { const to = (TRAP_FSM[t.st] || {})[ev]; if (!to) { console.warn('罠：受け付けない移り方', t.st, ev); return false; } const from = t.st; t.st = to; TRAP_ON[ev](t, Object.assign({ from, now: absH() }, d)); return true; }
+// 時間の経過による移り（遅れ → 失う）。昼は1秒ごと、夜は翌朝6時の時点で調べる
+function trapTick(t, now) { if (!t.caught) return; const h = now - t.caught.at, c = TRL[t.type].chk; if (t.st === 'CAUGHT_FRESH' && h > c) trapGo(t, 'LATE'); if (t.st === 'CAUGHT_OVERDUE' && h > c * LOSE) trapGo(t, 'ABANDON'); }
+function trapClock(dt) { S.trapT = (S.trapT || 0) - dt; if (S.trapT > 0) return; S.trapT = 1; for (const t of G.traps) { const near = t.area === S.area && isVisible(t.x, t.y), n = t.caught && t.caught.name; trapTick(t, absH()); if (near && n && !t.caught && t.lost && t.lost.k === 'escaped') { toast(`<b>${n}がワイヤーを引きちぎって逃げた！</b>`, 2.6); logEv(`目の前で${n}に罠を切られた`); } } }
+// 前の版のセーブの罠を、いまの状態名に直す
+function trapMigrate(g) { for (const t of g.traps || []) { if (TRAP_FSM[t.st]) continue; t.st = t.caught ? 'CAUGHT_FRESH' : t.st === 'sprung' ? 'SPRUNG_EMPTY' : 'ARMED'; t.wear = t.wear || 0; if (t.caught && t.caught.at == null) t.caught.at = g.day * 24; } }
 const wearN = w => w <= 0 ? '新しい' : w < 2 ? '少し伸びた' : w < 3 ? 'ほつれている' : '切れそう';
 function skCheckTrap(t) {
   const a = S.animals.find(o => o.trap === t && o.st === 'trapped'), nm = TRL[t.type].n, rainy = S.sw.st === 'rain' || S.sw.st === 'heavy', img = rainy && !S.rainCard ? 'assets/sk/card_rain.jpg' : ''; if (img) S.rainCard = true;
-  t.seen = absH(); let sg = ''; if (!t.sign) { t.sign = true; sg = '倒れていた札を立て直した。<br>'; }
+  trapTick(t, absH()); t.seen = absH(); t.seenSt = t.st; let sg = ''; if (!t.sign) { t.sign = true; sg = '倒れていた札を立て直した。<br>'; }
   if (a) {
-    const hrs = Math.max(1, Math.round(absH() - t.caught.at)), late = lateOf(t); a.overdue = late;
-    a.trapQ = late ? 'もがいて弱り、肉が傷み始めている' : hrs <= TRL[t.type].chk / 2 ? 'かかって間もない。肉の状態がとてもいい' : '';
-    card(img, `${nm}に${a.name}がかかっている`, `${sg}かかってから約${hrs}時間。${late ? '<b>見回りが遅れた</b>。もがいて気が荒くなり、肉も傷んでいる。' : hrs <= TRL[t.type].chk / 2 ? '<b>かかって間もない</b>。' : ''}${SP[a.sp].boar ? '<br>牙に気をつけて止めを刺す。' : ''}${S.dog && S.dog.st === 'heel' && SP[a.sp].boar ? 'ゴンが前で気を引いてくれる。' : ''}`, [['止め刺し', () => { closeCard(); stopKill(a); }], ['逃がす', () => { closeCard(); release(a); t.st = 'sprung'; }]]); return;
+    const hrs = Math.max(1, Math.round(absH() - t.caught.at)), late = t.st === 'CAUGHT_OVERDUE'; a.overdue = late;
+    card(img, `${nm}に${a.name}がかかっている`, `${sg}かかってから約${hrs}時間。${late ? '<b>見回りが遅れた</b>。もがいて気が荒くなり、肉も傷んでいる。' : hrs <= TRL[t.type].chk / 2 ? '<b>かかって間もない</b>。' : ''}${SP[a.sp].boar ? '<br>牙に気をつけて止めを刺す。' : ''}${S.dog && S.dog.st === 'heel' && SP[a.sp].boar ? 'ゴンが前で気を引いてくれる。' : ''}`, [['止め刺し', () => { closeCard(); stopKill(a); }], ['逃がす', () => { closeCard(); release(a); t.seenSt = t.st; }]]); return;
   }
   const back = ['回収する', () => { closeCard(); skRetrieve(t); }];
-  if (t.st === 'sprung') { card(img, `${nm}が空弾きしている`, `${sg}${t.why || '踏み板だけ落ちて、獲物はいない。'}${t.type === 'snare' ? `<br>ワイヤー：${wearN(t.wear)}` : ''}`, [['仕掛け直す（5分）', () => { closeCard(); if (t.type === 'box' && G.inv.bait <= 0) { toast('エサがない', 1.6); return; } if (t.type === 'box') G.inv.bait--; t.st = 'armed'; t.why = null; t.day = G.day; passMinutes(5); S.h.trapT = 1.5; whSnd('trap', { vol: 0.7 }); toast(`${nm}を仕掛け直した`, 1.8); logEv(`${nm}を仕掛け直した（${WD.name}）`); }], back, ['そのまま', closeCard]]); return; }
+  if (t.st === 'SPRUNG_EMPTY' || t.st === 'ESCAPED_OR_SPOILED') { if (t.lost && !t.lost.told) { t.lost.told = true; logEv(t.lost.k === 'spoiled' ? `見回りが遅れ、箱罠の${t.lost.n}をだめにした` : `見回りが遅れ、くくり罠の${t.lost.n}に逃げられた`); }
+    card(img, t.st === 'SPRUNG_EMPTY' ? `${nm}は空だ` : t.lost && t.lost.k === 'spoiled' ? `${nm}の獲物をだめにした` : `${nm}から逃げられた`, `${sg}${t.why || '踏み板だけ落ちて、獲物はいない。'}${t.type === 'snare' ? `<br>ワイヤー：${wearN(t.wear)}` : ''}`, [['仕掛け直す（5分）', () => { closeCard(); if (t.type === 'box' && G.inv.bait <= 0) { toast('エサがない', 1.6); return; } if (t.type === 'box') G.inv.bait--; trapGo(t, 'RESET'); t.seenSt = t.st; passMinutes(5); S.h.trapT = 1.5; whSnd('trap', { vol: 0.7 }); toast(`${nm}を仕掛け直した`, 1.8); logEv(`${nm}を仕掛け直した（${WD.name}）`); }], back, ['そのまま', closeCard]]); return; }
   card(img, `${nm}は空だった`, `${sg}${t.care ? '丁寧に隠してある。' : '手早く仕掛けた罠だ。'}${G.day > t.day ? '' : 'かかるのは早くても今夜から。'}${t.type === 'snare' ? `<br>ワイヤー：${wearN(t.wear)}` : ''}`, [['そのまま', closeCard], back]);
 }
-function skRetrieve(t) { G.traps.splice(G.traps.indexOf(t), 1); if (t.type === 'snare' && t.wear >= 3) { toast('ワイヤーがほつれて使えない。捨てた', 2.2); logEv('傷んだくくり罠を捨てた'); return; } G.inv[t.type]++; if (t.type === 'snare') { (G.wires || (G.wires = [])).push(t.wear); G.wires.sort((a, b) => a - b); } passMinutes(4); toast(`${TRL[t.type].n}を回収した`, 1.8); }
+function skRetrieve(t) { if (!trapGo(t, 'RETRIEVE')) return; if (t.type === 'snare' && t.wear >= 3) { toast('ワイヤーがほつれて使えない。捨てた', 2.2); logEv('傷んだくくり罠を捨てた'); return; } G.inv[t.type]++; if (t.type === 'snare') { (G.wires || (G.wires = [])).push(t.wear); G.wires.sort((a, b) => a - b); } passMinutes(4); toast(`${TRL[t.type].n}を回収した`, 1.8); }
 function skStopRisk(a) { const D = S.dog; return (a.sp === 'oboar' ? 1.4 : a.sp === 'yboar' ? 0.5 : 1) * (a.overdue ? 1.6 : 1) * (D && D.st === 'heel' ? 0.45 : 1); }
 function skStopKilled(a) { const D = S.dog; if (D && D.st === 'heel' && SP[a.sp].boar && rnd() < (a.sp === 'oboar' ? 0.16 : 0.06) * (a.overdue ? 2 : 1)) dogHurt(22, a.name); }
-function skKilled(a) { const R = { oboar: [90, 45], boar: [45, 30], yboar: [18, 14], deer: [40, 35], badger: [8, 5], nousagi: [2, 1] }[a.sp]; a.kg = R ? Math.round(R[0] + rnd() * R[1]) : 0; const t = G.traps.find(t => Math.hypot(t.x - a.x, t.y - a.y) < 0.5 && t.area === S.area); if (t && a.trapQ != null) { t.st = 'sprung'; t.why = '獲物を取ったあとで、仕掛け直しが要る。'; t.wear += a.sp === 'oboar' ? 1.5 : 1; a.byTrap = t.type; if (!a.overdue && a.trapQ) a.bonus = true; } }
+function skKilled(a) { const R = { oboar: [90, 45], boar: [45, 30], yboar: [18, 14], deer: [40, 35], badger: [8, 5], nousagi: [2, 1] }[a.sp]; a.kg = R ? Math.round(R[0] + rnd() * R[1]) : 0; }
 // 夜：罠にかかる・空弾き・札が倒れる・傷んで逃げる
 function skNight() {
   let fined = false; const msg = [], pl = G.wxPlan, rainy = pl && (pl.type === 'rain' || pl.type === 'heavy'), mor = (G.day + 1) * 24 + 6;
   for (const t of G.traps) {
-    const ev = t.ev || { n: 0, sp: {} }; t.ev = null; const late = !t.caught && t.st === 'armed';
+    const ev = t.ev || { n: 0, sp: {} }; t.ev = null; const wasArmed = t.st === 'ARMED';
     // 札が倒れたまま放っておくと、見つけた人に撤去を求められる
     if (!t.sign && !fined && rnd() < 0.3) { fined = true; G.money = Math.max(0, G.money - 2000); t.sign = true; msg.push('札のない罠を注意され、2,000円を払った。'); logEv('札が倒れた罠を注意され、2,000円を払った'); }
     if (pl && pl.type === 'heavy' ? rnd() < 0.3 : rainy && rnd() < 0.1) t.sign = false;
-    if (t.caught) {
-      if (mor - t.caught.at > TRL[t.type].chk * 2.2) { const p = G.pop.find(q => q.id === t.caught.pid); if (p) p.learned = true; t.why = `<b>${t.caught.name}がかかっていたが、見回りが遅れて逃げられた。</b>`; logEv(`見回りが遅れ、${TRL[t.type].n}の${t.caught.name}に逃げられた`); t.caught = null; t.st = 'sprung'; t.wear += 1.5; }
-      continue;
-    }
-    if (!late) continue;
-    if (rnd() < 0.05 + t.wear * 0.05 + (rainy ? 0.05 : 0) - (t.care ? 0.04 : 0)) { t.st = 'sprung'; t.why = null; t.wear += 0.4; continue; }
+    trapTick(t, mor);
+    if (!wasArmed) continue;
+    if (rnd() < 0.05 + t.wear * 0.05 + (rainy ? 0.05 : 0) - (t.care ? 0.04 : 0)) { trapGo(t, 'MISFIRE'); continue; }
     const p = Math.min(0.75, 0.1 + Math.min(0.35, ev.n * 0.05) + (ev.near ? 0.16 : 0) + (t.care ? 0.12 : 0) + (t.type === 'box' ? 0.18 : 0) + (rainy ? 0.07 : 0) - t.wear * 0.04);
     if (rnd() >= p) continue;
     const busy = new Set(G.traps.filter(o => o.caught).map(o => o.caught.pid)), allow = t.type === 'snare' ? ['deer', 'boar', 'yboar', 'oboar', 'badger'] : ['yboar', 'boar', 'oboar', 'badger'];
     const c = G.pop.filter(q => q.area === t.area && allow.includes(q.sp) && !busy.has(q.id) && !(q.learned && rnd() < 0.6)); if (!c.length) continue;
     // 近くをねぐらにする獣、足跡の多い獣ほどかかる
     const wt = q => (1 + (ev.sp[q.sp] || 0)) * (q.sp === 'oboar' ? 0.45 : 1) / (1 + Math.hypot(q.home[0] - t.x, q.home[1] - t.y) / 40); let r = rnd() * c.reduce((s, q) => s + wt(q), 0), pick = c[0]; for (const q of c) { r -= wt(q); if (r <= 0) { pick = q; break; } }
-    t.caught = { pid: pick.id, sp: pick.sp, look: pick.look, name: (pick.mark || '') + pick.name, at: (G.day + 1) * 24 - 4 + rnd() * 8.5 };
+    trapGo(t, 'CATCH', { pid: pick.id, sp: pick.sp, look: pick.look, name: (pick.mark || '') + pick.name, at: (G.day + 1) * 24 - 4 + rnd() * 8.5 });
   }
   // 軒先の肉：晴れた日ほど早く乾く
   for (const b of G.drying || []) b.left -= rainy ? 0.3 : pl && pl.type === 'breeze' ? 1.5 : 1;
@@ -1964,7 +1997,7 @@ function skJournal() {
     const L = G.traps.filter(t => !jF || pinOf(t)[1] !== '見回り済み').sort((a, b) => a.seen - b.seen);
     o += `<button class="mini" data-a="jf" data-k="x">${jF ? 'すべて見せる' : '見回りが要る罠だけ'}</button>`;
     if (!L.length) o += `<p>${G.traps.length ? '見回りが要る罠はない。' : '仕掛けた罠はない。'}</p>`;
-    for (const t of L) { const [c, n] = pinOf(t); o += `<p class="tl"><i style="background:${c}"></i><b>${TRL[t.type].n}</b>　${window.AREA_NAME[t.area]}・${esc(t.at || '')}<br><small>${n}（${Math.max(0, Math.round(absH() - t.seen))}時間前）${t.type === 'snare' ? '・ワイヤー ' + wearN(t.wear) : ''}</small></p>`; }
+    for (const t of L) { const [c, n] = pinOf(t); o += `<p class="tl"><i style="background:${c}"></i><b>${TRL[t.type].n}</b>　${window.AREA_NAME[t.area]}・${esc(t.at || '')}<br><small>${n}（${Math.max(0, Math.round(absH() - t.seen))}時間前は${TRAP_NAME[t.seenSt] || '仕掛け中'}）${t.type === 'snare' ? '・ワイヤー ' + wearN(t.wear) : ''}</small></p>`; }
   }
   if (jT === 'take') { const H = G.harv || []; if (!H.length) o += '<p>まだ獲物の記録はない。</p>'; else o += '<img class="jimg" src="assets/sk/base_butcher.jpg" alt="">'; for (const r of H) o += `<p class="tl"><b>${esc(r.name)}</b>　${r.kg}kg<br><small>${esc(r.date)}・${r.how}・${r.carry}${r.late ? '・見回り遅れ' : r.bonus ? '・状態よし' : ''}</small></p>`; }
   if (jT === 'dry') { o += '<img class="jimg" src="assets/sk/base_eaves.jpg" alt="">'; o += `<p>干し肉の残り ${G.jerky || 0}枚</p>`; for (const b of G.drying || []) o += `<p class="tl"><b>${meatNames()[b.k]}</b>　${b.n}枚<br><small>${esc(b.date)}に吊るした・あと${Math.max(1, Math.ceil(b.left))}日ほど</small></p>`; if (!(G.drying || []).length) o += '<p>軒先には何も吊るしていない。</p>'; }
@@ -2017,6 +2050,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize();
-window.__WH = { newGameSK, loadSK, skNight, makeSkPlan, dogCmd, skSwapCarry, skCheckTrap, skPlaceTrap, skSetTrap, absH, setSky, skHazard, checkTrap, stopKill, skSpot, skIntro, get dog() { return S && S.dog; }, newGameHK, enterCart, loadHK, updWeather, wxLvAt, crossWind, driftOf, drinkTea, get hk() { return isHK(); }, baseTab, changeArea, setWorld, spawnAnimals, get WD() { return WD; }, snowNight, drawHunter, hunterPose, road: () => ROAD, callTruck, freshK, startDress, carryUp, pickUp, buildRoad, roadCellNear, FOG, resize, kill: a => kill(a), wound: a => wound(a), get S() { return S; }, get G() { return G; }, newGame, sleep, enterBase, startDay, save, loadSave, update, draw, fire, tap, castRays, isVisible, toWorld, SP, downAt, upAt, get ready() { return isReady; } };
+window.__WH = { TRAP_FSM, trapGo, trapTick, trapMigrate, release, newGameSK, loadSK, skNight, makeSkPlan, dogCmd, skSwapCarry, skCheckTrap, skPlaceTrap, skSetTrap, absH, setSky, skHazard, checkTrap, stopKill, skSpot, skIntro, get dog() { return S && S.dog; }, newGameHK, enterCart, loadHK, updWeather, wxLvAt, crossWind, driftOf, drinkTea, get hk() { return isHK(); }, baseTab, changeArea, setWorld, spawnAnimals, get WD() { return WD; }, snowNight, drawHunter, hunterPose, road: () => ROAD, callTruck, freshK, startDress, carryUp, pickUp, buildRoad, roadCellNear, FOG, resize, kill: a => kill(a), wound: a => wound(a), get S() { return S; }, get G() { return G; }, newGame, sleep, enterBase, startDay, save, loadSave, update, draw, fire, tap, castRays, isVisible, toWorld, SP, downAt, upAt, get ready() { return isReady; } };
 requestAnimationFrame(frame);
 })();
