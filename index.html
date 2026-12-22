@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>猟 ― WILD HARVEST</title>
-<meta name="claude:search" content="縦長スマホ向け狩猟ゲーム。本州編（里山・沢・尾根・深山）と北海道編（雪の牧草地・針葉樹林・湿原・凍った沢・雪原高地、体温と吹雪、横風の狙撃）と四国編（清流・ミカン段々畑・ヌタ場・スギ尾根、雨と霧、罠の見回り、猟犬、背負子）の各エリア（400m×600m）を真上から見て猟師が歩き、木や竹藪で遮られた先は影になって見えない。見えない獣は音の波紋で気配だけ分かり、匂いは風下へ粒になって流れる。双眼鏡、伏せ、足跡読み、構えて撃つ。ステルス、ハンティングRPG。">
+<meta name="claude:search" content="縦長スマホ向け狩猟ゲーム。本州編（里山・沢・尾根・深山）と北海道編（雪の牧草地・針葉樹林・湿原・凍った沢・雪原高地、体温と吹雪、横風の狙撃）と四国編（清流・ミカン段々畑・ヌタ場・スギ尾根、雨と霧、罠の見回り、猟犬、背負子）とマタギ編（豪雪のブナ谷・凍った渓流・雪庇の尾根、熊犬、ラッセル、雪崩、雪洞）の各エリア（400m×600m）を真上から見て猟師が歩き、木や竹藪で遮られた先は影になって見えない。見えない獣は音の波紋で気配だけ分かり、匂いは風下へ粒になって流れる。双眼鏡、伏せ、足跡読み、構えて撃つ。ステルス、ハンティングRPG。">
 <style>
   html,body{margin:0;height:100%;background:#0d110b;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:#f4ecd8}
   canvas{display:block;width:100vw;height:100vh;height:100dvh}
@@ -15,7 +15,7 @@
   #wind{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;text-shadow:0 1px 2px #000}
   #windArrow{width:34px;height:34px;border-radius:50%;background:#0007;display:grid;place-items:center;border:1.5px solid #f4ecd880}
   #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 74px);transform:translateX(-50%);background:#161510e6;border:1px solid #f4ecd84d;border-radius:14px;padding:8px 14px;font-size:14px;line-height:1.55;max-width:88vw;width:max-content;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
-  #toast.on{opacity:1}body.hk #toast{top:calc(env(safe-area-inset-top) + 196px)}body.sk #toast{top:calc(env(safe-area-inset-top) + 178px)}#windTxt{white-space:nowrap}
+  #toast.on{opacity:1}body.hk #toast{top:calc(env(safe-area-inset-top) + 196px)}body.sk #toast{top:calc(env(safe-area-inset-top) + 178px)}#base .nb.mt{background:linear-gradient(#f1e6cc,#e6d6b2);padding:14px 16px;margin-bottom:12px;border-radius:14px;color:#33261a}body.mt #hud{text-shadow:0 0 3px #0b0e14,0 0 6px #0b0e14,0 1px 2px #000}#base .nb.mt{background:linear-gradient(#f1e6cc,#e6d6b2);padding:14px 16px;margin-bottom:12px;border-radius:14px;color:#33261a}body.mt #hud{background:radial-gradient(ellipse 300px 215px at 0 0,rgba(12,16,24,.8) 35%,rgba(12,16,24,0) 100%),linear-gradient(#000a,#0000)}body.mt #toast{top:calc(env(safe-area-inset-top) + 222px)}#windTxt{white-space:nowrap}
   #bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:10px;justify-content:center;background:linear-gradient(#0000,#000b)}
   .btn{appearance:none;border:1.5px solid #f4ecd8a0;background:#25241ce6;color:#f4ecd8;font:600 15px/1 inherit;font-family:inherit;border-radius:24px;min-width:92px;height:48px;padding:0 16px;box-shadow:0 2px 8px #0008}
   .btn.on{background:#d9a441;color:#1b1a14;border-color:#d9a441}
@@ -31,7 +31,7 @@
   #loading{margin:0 0 14px}#loadTrack{height:6px;border-radius:3px;background:#0008;overflow:hidden}#loadBar{height:100%;width:0;background:#d9a441;transition:width .2s}#loadTxt{font-size:12px;color:#bfb49a;margin-top:6px}
   .btn:disabled{opacity:.45}
   #help{display:none;z-index:65}#card{z-index:80}
-  #hkHud{display:none;margin-top:6px;pointer-events:auto}body.hk #hkHud,body.sk #hkHud{display:block}body.sk #tRow{display:none}
+  #hkHud{display:none;margin-top:6px;pointer-events:auto}body.hk #hkHud,body.sk #hkHud,body.mt #hkHud{display:block}body.sk #tRow{display:none}
   .gauge{display:flex;align-items:center;gap:6px;font-size:11px;color:#e8dcc0;text-shadow:0 1px 2px #000;margin-top:3px}.gauge b{display:block;width:84px;height:5px;border-radius:3px;background:#0008;overflow:hidden;flex:none}.gauge i{display:block;height:100%;width:50%}
   #wBar{background:#6fb3e8}#wxTxt{font-size:11px;color:#d6e6f2;margin-top:3px;text-shadow:0 1px 2px #000}
   #bTea{height:32px;min-width:0;padding:0 12px;font-size:12px;border-radius:16px;margin-top:5px}
@@ -60,8 +60,8 @@
   #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#f4ecd8d9;border:2px solid #d9a441;box-shadow:0 2px 6px #0009;pointer-events:none}
   #stick.on{border-color:#d9a441}
   #bMap{position:fixed;right:22px;bottom:calc(env(safe-area-inset-bottom) + 100px);width:64px;height:64px;min-width:0;padding:0;border-radius:50%;font-size:14px}
-  #bTrap,#bDog{position:fixed;right:22px;width:64px;height:64px;min-width:0;padding:0;border-radius:50%;font-size:13px;line-height:1.25;display:none}#bTrap{bottom:calc(env(safe-area-inset-bottom) + 174px)}#bDog{bottom:calc(env(safe-area-inset-bottom) + 248px)}body.sk #bTrap,body.sk #bDog{display:block}#bDog.on{background:#d96a34;border-color:#d96a34;color:#fff}body.menu #bTrap,body.menu #bDog{visibility:hidden}
-  #tabs [data-t=dry]{display:none}body.sk #tabs [data-t=dry]{display:block}body.sk.lodge #tabs [data-t=dry],body.sk.lodge #tabs [data-t=shop]{display:none}
+  #bTrap,#bDog{position:fixed;right:22px;width:64px;height:64px;min-width:0;padding:0;border-radius:50%;font-size:13px;line-height:1.25;display:none}#bTrap{bottom:calc(env(safe-area-inset-bottom) + 174px)}#bDog{bottom:calc(env(safe-area-inset-bottom) + 248px)}body.sk #bTrap,body.sk #bDog,body.mt #bTrap,body.mt #bDog{display:block}#bDog.on{background:#d96a34;border-color:#d96a34;color:#fff}body.menu #bTrap,body.menu #bDog{visibility:hidden}
+  #tabs [data-t=dry]{display:none}body.sk #tabs [data-t=dry],body.mt #tabs [data-t=dry]{display:block}body.mt.lodge #tabs [data-t=shop]{display:none}.sic{width:52px;height:52px;object-fit:contain;flex:none}.rb{display:flex;align-items:center;gap:10px;margin:8px 0}.rb span{width:84px}.rb b{flex:1;height:10px;border-radius:5px;background:#0008;overflow:hidden}.rb i{display:block;height:100%}.rb em{width:32px;font-style:normal;text-align:right}body.mt #base .in{background:linear-gradient(#17140ff0,#17140ff0),url(assets/mt/yuka.jpg) center/cover}body.sk.lodge #tabs [data-t=dry],body.sk.lodge #tabs [data-t=shop]{display:none}
   .nb.sk{background:#efe6cf url(assets/sk/journal_page.jpg) center/100% 100%;padding:18px 22px;min-height:300px}.chap{display:flex;gap:6px;margin:0 0 -2px 14px}.chap button{appearance:none;border:0;background:#8a6a42;color:#f7ecd2;font:600 15px inherit;font-family:inherit;width:52px;height:40px;border-radius:12px 12px 0 0}.chap button.on{background:#efe6cf;color:#3a3226}
   .tl{margin:6px 0;font-size:13px;line-height:1.5}.tl i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}.pins{width:100%;display:block;margin:2px 0 6px}.jimg{width:100%;border-radius:6px;display:block;margin-bottom:8px}.mini{appearance:none;border:1.5px solid #8a7650;background:#fff6;color:#3a3226;border-radius:18px;height:36px;padding:0 14px;font:600 13px inherit;font-family:inherit}
   #mapOv{position:fixed;inset:0;z-index:50;display:none;background:#0d110bf2;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px)}
@@ -85,13 +85,13 @@
 <div class="ov on" id="title"><div class="in tin"><img src="assets/logo.jpg" alt="猟 WILD HARVEST" class="logo">
   <div id="loading"><div id="loadTrack"><div id="loadBar"></div></div><div id="loadTxt">絵を読み込んでいます…</div></div>
   <div class="col" id="tBtns" style="display:none"><button class="btn on" id="tCont">つづきから</button><button class="btn" id="tNew">はじめから</button><button class="btn" id="tHelp">遊び方</button></div>
-  <p class="fine">本州編・北海道編・四国編　NONO GAMES</p></div></div>
+  <p class="fine">本州編・北海道編・四国編・マタギ編　NONO GAMES</p></div></div>
 <div class="ov" id="base"><div class="in bin"><img id="baseImg" alt="" class="bimg"><h2 id="baseH"></h2><p id="baseStat" class="fine"></p>
   <div id="tabs"><button data-t="cook">料理</button><button data-t="shop">補充</button><button data-t="dry">干す</button><button data-t="log">日誌</button><button data-t="dex">図鑑</button><button data-t="sleep">寝る</button></div>
   <div id="baseBody"></div></div></div>
 <div class="ov" id="help"><div class="in">
   <h1>遊び方</h1>
-  <div class="sub">本州編と四国編は11月15日、北海道編は12月1日から。記録は編ごとに別</div>
+  <div class="sub">本州編と四国編は11月15日、北海道編は12月1日、マタギ編は12月20日から。記録は編ごとに別</div>
   <ul>
     <li>左下の<b>スティック</b>を倒した方へ歩く。地面を<b>タップ</b>してもその場所へ歩く。足跡・血痕・ヌタ場・掘り起こし跡・食痕はタップで調べる。</li>
     <li>見えるのは<b>猟師の目に入る範囲だけ</b>。木・藪・竹・岩の向こうは影になる。</li>
@@ -131,6 +131,18 @@
     <li><b>気配</b>：朝、かかった罠の音が聞こえることがある。鉄の扉を叩く音は箱罠、ワイヤーのきしむ音はくくり罠。近い山ほど確か。山の中では水色の輪が罠の音で、ゴンも方角へ短く吠える。</li>
     <li>段々畑の<b>集落の人</b>（14時まで）は大物の居場所を教えてくれる。尾根の奥には<b>石祠</b>がある。</li>
     <li>夜は肉を<b>干す</b>と干し肉になり、山で食べて体力を戻せる。日誌の「罠」の章で、見回りが要る罠が分かる。</li>
+  </ul>
+  <h2>マタギ編</h2>
+  <ul>
+    <li><b>最終除雪点 → ブナの谷 → 凍った渓流 → 雪庇の尾根</b>の4エリア。軽トラは来ない。すべて自分の足で歩き、人の力で運ぶ。</li>
+    <li><b>踏み跡</b>：深雪は遅く疲れるが、歩いた跡は固まって道になる。何度も通るほど速い。雪が降ると埋まる。地図の青い点が踏み跡。</li>
+    <li><b>雪洞</b>：14時を過ぎるか、吹雪や震えの時、深雪の上で「雪洞を掘る」が出る。泊まるとセーブされ、翌朝はそこから。兵糧を食べないと体力が戻らない。</li>
+    <li><b>雪崩</b>：木が一本もない斜面が通り道。新雪が多い日ほど危なく、歩く重みや<b>銃声</b>で崩れる。起きたら矢印の方へ横に逃げる。</li>
+    <li><b>雪庇</b>：尾根の東の縁は宙に張り出した雪。ミシッと鳴ったらすぐ西へ戻る。</li>
+    <li><b>熊犬リキ</b>：「追え」で臭いを追って案内し、「かかれ」で熊を吠え止め、「口笛」で戻る。毎晩の飯で信頼が育つ。</li>
+    <li><b>影の見分け</b>：遠くや吹雪の中では、熊もカモシカも黒い影。近づくか双眼鏡で確かめる。<b>カモシカを撃つと、その冬の猟は終わる。</b></li>
+    <li><b>熊を下ろす</b>：引き皮で丸ごと引くか、分けて背負い、残りを雪に埋めて後で取りに来る。埋めた肉はテンに食われることがある。</li>
+    <li>古いブナの株には、熊が眠っていることがある。祠と作法を大事にすると、山の機嫌がよくなる。</li>
   </ul>
   <div class="row"><button class="btn on" id="bStart" style="min-width:160px">閉じる</button></div>
 </div></div>
