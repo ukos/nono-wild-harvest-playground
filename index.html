@@ -68,6 +68,8 @@
   #mapOv.on{display:flex}
   #mapCv{flex:1;width:100%;min-height:0;display:block}
   #mapCap{font-size:12px;color:#bfb49a;margin:8px 0 10px;text-align:center}
+  #jout{display:none;z-index:70}#jout.on{display:flex}#jout .in{display:flex;flex-direction:column;gap:12px;max-height:88vh;box-sizing:border-box}#jout h2,#jout p{margin:0}#jout .btn{min-width:0;flex:1}#jout #joClose{flex:none;width:100%}#joTxt{flex:1 1 auto;width:100%;height:46vh;min-height:120px;box-sizing:border-box;resize:none;border:1.5px solid #8a7650;border-radius:14px;padding:12px 14px;background:#efe6cf;color:#33261a;font:16px/1.6 inherit;font-family:inherit;-webkit-user-select:text;user-select:text;touch-action:pan-y;overscroll-behavior:contain}
+  .jbar{display:flex;justify-content:flex-end;margin:0 0 10px}.jbar .btn{height:44px}
 </style>
 </head>
 <body class="menu">
@@ -89,6 +91,11 @@
 <div class="ov" id="base"><div class="in bin"><img id="baseImg" alt="" class="bimg"><h2 id="baseH"></h2><p id="baseStat" class="fine"></p>
   <div id="tabs"><button data-t="cook">料理</button><button data-t="shop">補充</button><button data-t="dry">干す</button><button data-t="log">日誌</button><button data-t="dex">図鑑</button><button data-t="sleep">寝る</button></div>
   <div id="baseBody"></div></div></div>
+<div class="ov" id="jout"><div class="in"><h2>日誌の書き出し</h2>
+  <div class="row" id="joR"><button class="btn" data-r="day">この日</button><button class="btn" data-r="week">7日分</button><button class="btn" data-r="all">すべて</button></div>
+  <textarea id="joTxt" readonly aria-label="書き出す日誌の本文"></textarea><p class="fine" id="joMsg" role="status"></p>
+  <div class="row"><button class="btn on" id="joCopy">コピー</button><button class="btn on" id="joSave">ファイルに保存</button></div>
+  <button class="btn" id="joClose">閉じる</button></div></div>
 <div class="ov" id="help"><div class="in">
   <h1>遊び方</h1>
   <div class="sub">本州編と四国編は11月15日、北海道編は12月1日、マタギ編は12月20日、パタゴニア編は4月3日、モンゴル編は10月1日から。記録は編ごとに別</div>
@@ -107,6 +114,7 @@
     <li><b>熊</b>は出会いがしらや手負いで向かってくる。<b>猿</b>と<b>カラス</b>は仲間に知らせて一斉に逃げる。猿・カラス・キョンは駆除で、猿とカラスは料理にしない。</li>
     <li><b>罠猟</b>の日は右下の「罠を置く」で足元に仕掛ける（全体で8基、1エリア4基まで）。かかるのは翌朝以降。歩いて見回る。</li>
     <li>夜は<b>小屋</b>で料理・補充・日誌。帰った時だけセーブされる。お金は活動した日の朝に6,000円支給。</li>
+    <li>日誌の<b>「書き出す」</b>で、文字をコピーするか、テキストファイルとして端末に保存できる（直近60日分）。</li>
   </ul>
   <h2>北海道編</h2>
   <ul>

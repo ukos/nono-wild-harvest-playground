@@ -1629,7 +1629,8 @@ const RENDER = {
     return o;
   },
   dry() { return isMN() ? mnChoreTab() : isPT() ? ptChoreTab() : isMT() ? mtDogTab() : skDryTab(); },
-  log() {
+  log() { return `<div class="jbar"><button class="btn" data-a="jout">書き出す</button></div>` + RENDER.logBody(); },
+  logBody() {
     if (isSK()) return skJournal(); if (isMT()) return mtJournal(); if (isPT()) return ptJournal(); if (isMN()) return mnJournal();
     let o = `<div class="nb${isHK() ? ' hk' : ''}">`;
     if (!G.log.length) o += '<p>まだ何も書いていない。</p>';
@@ -1671,7 +1672,51 @@ $('baseBody').onclick = e => {
   if (b.dataset.a === 'sleep') sleep();
   if (b.dataset.a === 'rest') restUntil();
   if (b.dataset.a === 'title') toTitle();
+  if (b.dataset.a === 'jout') openJout();
 };
+// ---------- 日誌の書き出し（端末の中だけで文字にして、コピーかファイル保存。送信はしない） ----------
+let joR = 'all';
+function journalText(range) {
+  const L = [`猟 ― WILD HARVEST ―　${cartName(G.cart)}`, `狩猟日誌（${range === 'day' ? dStr(G) : range === 'week' ? '直近7日' : `${dStr(G)}まで`}）`];
+  if (range === 'all') {
+    const H = (G.harv || []).slice().reverse(), kg = r => r.kg ? `${r.kg}kg` : '', P = (...a) => a.filter(Boolean).join('・'), st = [];
+    if (isPT()) st.push(`切り開いた所 ${G.cutN || 0}か所`, `岩棚に追い込んだ ${G.cornN || 0}回`);
+    if (isMN()) { st.push(`サルヒの獲物 ${G.eaN || 0}`, `サルヒを放した ${G.castN || 0}回`, `オオカミの囲みを崩した ${G.brk || 0}回`, `マーモットに助けられた ${G.whN || 0}回`); if (G.hornBest) st.push(`この目で見た一番長い角 ${G.hornBest}cm`); for (const f of G.freed || []) st.push(`${f.y}年の春、サルヒを空へ帰した（ともに獲った獲物 ${f.n}）`); }
+    if (st.length) L.push('', '■ 記録', ...st.map(x => '・' + x));
+    if (H.length) L.push('', '■ 大きな獲物', ...H.map(r => '・' + (isMN() ? `${r.y}年 ${r.date}　アルガリ　角 ${r.horn}cm` : `${r.date}　${r.name}　` + P(isPT() && r.pts ? `枝角${r.pts}本` : '', kg(r), r.how, r.carry, r.late ? '見回り遅れ' : r.bonus ? '状態よし' : ''))));
+    const D = dexList().filter(([k]) => G.dex[k]).map(([k, nm]) => { const d = G.dex[k], sk = G.sketch && G.sketch[k]; return `・${nm}　` + P(`見た ${d.seen}`, d.taken ? `獲った ${d.taken}` : '', sk ? `スケッチ ${sk}` : ''); });
+    if (D.length) L.push('', '■ 出会った獣と鳥', ...D);
+  }
+  const E = (range === 'day' ? G.log.slice(0, 1) : range === 'week' ? G.log.slice(0, 7) : G.log).slice().reverse();
+  L.push('', '■ 日ごとの記録'); if (!E.length) L.push('まだ何も書いていない。');
+  for (const e of E) L.push('', `【${e.date}】${G.cart && !isHK() ? '' : e.mode === 'gun' ? '銃猟' : '罠猟'}`, ...e.ev.map(x => '・' + String(x).replace(/<br>/g, ' ').replace(/<[^>]+>/g, '')));
+  return L.join('\n') + '\n';
+}
+const joMsg = m => { $('joMsg').textContent = m; };
+let joDL = null; // Claude上の版だけにある保存の仕組み。無ければ null
+function joFill() { $('joTxt').value = journalText(joR); $('joTxt').scrollTop = 0; for (const b of document.querySelectorAll('#joR button')) b.classList.toggle('on', b.dataset.r === joR); joMsg(`${$('joTxt').value.length.toLocaleString()}文字。古い日から順に並ぶ`); }
+function openJout() {
+  joFill(); $('jout').classList.add('on'); whSnd('page', { vol: 0.5 });
+  if (window.claude && window.claude.use && !joDL) { $('joSave').style.display = 'none'; Promise.resolve(window.claude.use('downloads')).then(d => { joDL = d; if (d) $('joSave').style.display = ''; }).catch(() => { }); }
+}
+async function joCopy() {
+  const t = $('joTxt'); let ok = false;
+  try { await navigator.clipboard.writeText(t.value); ok = true; } catch (_) { try { t.focus(); t.setSelectionRange(0, t.value.length); ok = document.execCommand('copy'); } catch (_) { } }
+  if (ok) joMsg('コピーした。メモなどに貼り付けられる'); else { t.focus(); t.setSelectionRange(0, t.value.length); joMsg('コピーできなかった。選ばれた文字を長押しして「コピー」を選ぶ'); }
+}
+async function joSave() {
+  const text = $('joTxt').value, name = `猟_${cartName(G.cart)}_日誌_${G.date[0]}-${String(G.date[1]).padStart(2, '0')}-${String(G.date[2]).padStart(2, '0')}.txt`;
+  if (joDL) { try { await joDL.save({ filename: name, data: text }); joMsg('保存した'); } catch (_) { joMsg('保存しなかった。「コピー」も使える'); } return; }
+  // 先頭のBOMは、Windowsのメモ帳などで文字化けさせないため
+  const blob = new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' });
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare) {
+    try { const f = new File([blob], name, { type: 'text/plain' }); if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); joMsg('書き出した'); return; } }
+    catch (e) { if (e && e.name === 'AbortError') { joMsg('保存をやめた'); return; } }
+  }
+  const a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); joMsg('ダウンロードに保存した');
+}
+$('joR').onclick = e => { const b = e.target.closest('button'); if (b) { joR = b.dataset.r; joFill(); } };
+$('joCopy').onclick = joCopy; $('joSave').onclick = joSave; $('joClose').onclick = () => $('jout').classList.remove('on');
 // 雪：12月20日〜2月の夜に時々降り、3〜5日積もってから解けかけになり、消える
 function snowSeason(g) { const [, m, d] = g.date; if (isMN()) return m >= 11 || m <= 2; return (m === 12 && d >= 20) || m === 1 || m === 2; }
 function snowNight() {
@@ -1738,7 +1783,7 @@ let lastCart = null;
 function continueGame(cart) {
   closeCard(); cart = cart || lastCart || CARTS.find(c => loadSave(c[0]))?.[0] || 'honshu'; lastCart = cart;
   const ck = cart === 'honshu' ? '' : cart, g = loadSave(ck); if (!g) { toTitle(); return; }
-  enterCart(cart, () => { G = g; $('title').classList.remove('on'); if (G.atBase) { S = null; showBase(['つづきから再開した']); } else { if (!G.today) newToday(); startDay(); toast(`${dStr(G)}の朝から再開`, 2.4); } });
+  enterCart(cart, () => { G = g; $('title').classList.remove('on'); if (G.atBase) { S = null; if (G.today && G.log[0] && G.log[0].date === G.today.date) G.log[0] = G.today; showBase(['つづきから再開した']); } else { if (!G.today) newToday(); startDay(); toast(`${dStr(G)}の朝から再開`, 2.4); } });
 }
 function chooseMode(cart) { if (cart === 'mn') { mnIntro(); return; } if (cart === 'pt') { ptIntro(); return; } if (cart === 'mt') { mtIntro(); return; } if (cart === 'sk') { skIntro(); return; } card(cart === 'hk' ? 'assets/hk/card_wetland.jpg' : '', '猟法を選ぶ', cart === 'hk' ? '<b>銃猟</b>：雪の上の足跡を追い、ライフルで遠くを狙う。横風と息に気をつける。<br><b>罠猟</b>：凍った地面に罠を仕掛け、翌朝から見回る。<br>小屋でいつでも切り替えられる。' : '<b>銃猟</b>：忍び寄って撃つ。スラッグ弾で大物、細粒散弾で鳥。<br><b>罠猟</b>：獣道に罠を仕掛け、翌朝から見回る。<br>小屋でいつでも切り替えられる。', [['銃猟', () => begin('gun', cart)], ['罠猟', () => begin('trap', cart)]]); }
 function begin(mode, cart) { closeCard(); lastCart = cart; enterCart(cart, () => { $('title').classList.remove('on'); if (cart === 'hk') newGameHK(mode); else if (cart === 'sk') newGameSK(); else if (cart === 'mt') newGameMT(); else if (cart === 'pt') newGamePT(); else if (cart === 'mn') newGameMN(); else newGame(mode); }); }
@@ -2967,6 +3012,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize();
-window.__WH = { newGameMN, mnHorseBtn, mnEagleBtn, mnSend, mnRing, mnTake, mnPick, mnGait, mnThrow, mnSpring, mnScare, mnBite, mnGate, mnPack, mnTempt, mnTap, solidAt: (x, y) => solidAt(x, y), aimR: () => aimR(), newGamePT, gustAt, ptCut, ptThorn, ptCall, ptAsk, ptWhistle, ptDown, ptFlee, ptGuanaco, ptStray, ptTarpIn, ptNight, ptApplyCuts, thornAhead, roadInfo, roadNear, roadPos, fire, startFlee, newGameMT, terrain, rk, isVisible, solidAt, addDepot, mtDepotTap,  mtDogCmd, mtTrack, mtRecall, avTrigger, avLoad, trailOf, trailIndex, caveUI, caveIn, mtSpot, mtBearDown, mtSplit, serowShot, denRoll, unknown, mtHazard, mtNight, digWhy, avShot, avDone, omens, lodgeHang, TRAP_FSM, trapGo, trapTick, trapMigrate, release, newGameSK, loadSK, skNight, makeSkPlan, dogCmd, skSwapCarry, skCheckTrap, skPlaceTrap, skSetTrap, absH, setSky, skHazard, checkTrap, stopKill, skSpot, skIntro, get dog() { return S && S.dog; }, newGameHK, enterCart, loadHK, updWeather, wxLvAt, crossWind, driftOf, drinkTea, get hk() { return isHK(); }, baseTab, changeArea, setWorld, spawnAnimals, get WD() { return WD; }, snowNight, drawHunter, hunterPose, road: () => ROAD, callTruck, freshK, startDress, carryUp, pickUp, buildRoad, roadCellNear, FOG, resize, kill: a => kill(a), wound: a => wound(a), get S() { return S; }, get G() { return G; }, newGame, sleep, enterBase, startDay, save, loadSave, update, draw, fire, tap, castRays, isVisible, toWorld, SP, downAt, upAt, get ready() { return isReady; } };
+window.__WH = { journalText, newGameMN, mnHorseBtn, mnEagleBtn, mnSend, mnRing, mnTake, mnPick, mnGait, mnThrow, mnSpring, mnScare, mnBite, mnGate, mnPack, mnTempt, mnTap, solidAt: (x, y) => solidAt(x, y), aimR: () => aimR(), newGamePT, gustAt, ptCut, ptThorn, ptCall, ptAsk, ptWhistle, ptDown, ptFlee, ptGuanaco, ptStray, ptTarpIn, ptNight, ptApplyCuts, thornAhead, roadInfo, roadNear, roadPos, fire, startFlee, newGameMT, terrain, rk, isVisible, solidAt, addDepot, mtDepotTap,  mtDogCmd, mtTrack, mtRecall, avTrigger, avLoad, trailOf, trailIndex, caveUI, caveIn, mtSpot, mtBearDown, mtSplit, serowShot, denRoll, unknown, mtHazard, mtNight, digWhy, avShot, avDone, omens, lodgeHang, TRAP_FSM, trapGo, trapTick, trapMigrate, release, newGameSK, loadSK, skNight, makeSkPlan, dogCmd, skSwapCarry, skCheckTrap, skPlaceTrap, skSetTrap, absH, setSky, skHazard, checkTrap, stopKill, skSpot, skIntro, get dog() { return S && S.dog; }, newGameHK, enterCart, loadHK, updWeather, wxLvAt, crossWind, driftOf, drinkTea, get hk() { return isHK(); }, baseTab, changeArea, setWorld, spawnAnimals, get WD() { return WD; }, snowNight, drawHunter, hunterPose, road: () => ROAD, callTruck, freshK, startDress, carryUp, pickUp, buildRoad, roadCellNear, FOG, resize, kill: a => kill(a), wound: a => wound(a), get S() { return S; }, get G() { return G; }, newGame, sleep, enterBase, startDay, save, loadSave, update, draw, fire, tap, castRays, isVisible, toWorld, SP, downAt, upAt, get ready() { return isReady; } };
 requestAnimationFrame(frame);
 })();
