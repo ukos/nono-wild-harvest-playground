@@ -187,3 +187,9 @@ SFX_SYNTH.crack = (ac,out,t,o)=>{ for(let k=0;k<4;k++) sfxPuff(ac,out,t+k*0.07+M
 SFX_SYNTH.snowsink = (ac,out,t,o)=>{ sfxPuff(ac,out,t,0.5,110,0.8,0.9*(o.vol||1)); sfxPuff(ac,out,t+0.05,0.35,420,0.7,0.3*(o.vol||1)); };
 SFX_SYNTH.snowdig = (ac,out,t,o)=>{ for(let k=0;k<4;k++){ sfxPuff(ac,out,t+k*0.42,0.2,1500,0.7,0.35*(o.vol||1)); sfxPuff(ac,out,t+k*0.42+0.18,0.16,500,0.7,0.3*(o.vol||1)); } };
 SFX_SYNTH.whistle = (ac,out,t,o)=>{ const s=ac.createOscillator(), g=ac.createGain(); s.type='sine'; s.frequency.setValueAtTime(1500,t); s.frequency.linearRampToValueAtTime(2300,t+0.18); s.frequency.setValueAtTime(1700,t+0.3); s.frequency.linearRampToValueAtTime(2600,t+0.6); s.connect(g); g.connect(out); sfxEnv(g,t,0.03,0.22*(o.vol||1),0.5,0.15); s.start(t); s.stop(t+0.75); };
+
+/* ---- パタゴニア編：アカシカの声、グアナコの警戒、馬、マチェーテ ---- */
+SFX_SYNTH.bell = (ac,out,t,o)=>{ sfxVoice(ac,out,t,[[0,120],[0.25,190],[0.9,205],[1.6,120]],{f1:420,f2:900,vol:0.5*(o.vol||1)}); sfxVoice(ac,out,t+1.75,[[0,150],[0.2,175],[0.55,110]],{f1:380,f2:800,vol:0.35*(o.vol||1)}); };
+SFX_SYNTH.guanaco = (ac,out,t,o)=>{ for(let k=0;k<5;k++) sfxVoice(ac,out,t+k*0.16,[[0,900+k*40],[0.05,1500],[0.13,800]],{f1:1400,f2:2600,vol:0.3*(o.vol||1)}); };
+SFX_SYNTH.neigh = (ac,out,t,o)=>{ const p=[]; for(let k=0;k<12;k++) p.push([k*0.09, (k%2?760:980)-k*32]); sfxVoice(ac,out,t,p,{f1:1000,f2:2100,vol:0.35*(o.vol||1)}); };
+SFX_SYNTH.chop = (ac,out,t,o)=>{ sfxPuff(ac,out,t,0.09,2600,0.8,0.25*(o.vol||1)); sfxPuff(ac,out,t+0.12,0.07,900,2,0.9*(o.vol||1)); for(let k=0;k<3;k++) sfxPuff(ac,out,t+0.17+k*0.05,0.05,1500+k*500,3,0.35*(o.vol||1)); };
