@@ -193,3 +193,8 @@ SFX_SYNTH.bell = (ac,out,t,o)=>{ sfxVoice(ac,out,t,[[0,120],[0.25,190],[0.9,205]
 SFX_SYNTH.guanaco = (ac,out,t,o)=>{ for(let k=0;k<5;k++) sfxVoice(ac,out,t+k*0.16,[[0,900+k*40],[0.05,1500],[0.13,800]],{f1:1400,f2:2600,vol:0.3*(o.vol||1)}); };
 SFX_SYNTH.neigh = (ac,out,t,o)=>{ const p=[]; for(let k=0;k<12;k++) p.push([k*0.09, (k%2?760:980)-k*32]); sfxVoice(ac,out,t,p,{f1:1000,f2:2100,vol:0.35*(o.vol||1)}); };
 SFX_SYNTH.chop = (ac,out,t,o)=>{ sfxPuff(ac,out,t,0.09,2600,0.8,0.25*(o.vol||1)); sfxPuff(ac,out,t+0.12,0.07,900,2,0.9*(o.vol||1)); for(let k=0;k<3;k++) sfxPuff(ac,out,t+0.17+k*0.05,0.05,1500+k*500,3,0.35*(o.vol||1)); };
+
+/* ---- モンゴル編：弓、イヌワシ、マーモットの口笛 ---- */
+SFX_SYNTH.bow = (ac,out,t,o)=>{ sfxPuff(ac,out,t,0.05,420,3,0.8*(o.vol||1)); sfxPuff(ac,out,t+0.03,0.22,2600,1.2,0.22*(o.vol||1)); };
+SFX_SYNTH.eagle = (ac,out,t,o)=>{ for(let k=0;k<3;k++) sfxVoice(ac,out,t+k*0.24,[[0,2100],[0.05,2700],[0.18,1900]],{f1:2300,f2:3600,vib:18,vibHz:24,att:0.01,rel:0.08,vol:0.22*(o.vol||1)}); };
+SFX_SYNTH.mwhistle = (ac,out,t,o)=>{ for(let k=0;k<2;k++) sfxVoice(ac,out,t+k*0.34,[[0,2400],[0.06,3100],[0.2,2900],[0.26,2300]],{f1:2700,f2:4200,vib:0,att:0.01,rel:0.06,vol:0.3*(o.vol||1)}); };

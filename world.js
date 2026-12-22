@@ -2,7 +2,7 @@
 // 本州編は4エリアを一本道でつなぐ：里山・畑際 → 沢・谷筋 → 尾根・雑木林 → 深山・藪
 'use strict';
 (() => {
-const W = { w: 400, h: 600 };
+const W0 = { w: 400, h: 600 };
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const vnoise = (() => { const r = rng(77), g = []; for (let i = 0; i < 64 * 64; i++) g.push(r()); const at = (i, j) => g[((j & 63) * 64) + (i & 63)];
   return (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
@@ -27,9 +27,11 @@ const TERR = {
   // マタギ編：深雪は音を吸い、締まり雪はよく鳴る。雪庇は雪の張り出しで、下に地面がない
   mtsnow: { noise: 0.55, track: 1.0, name: '深雪' }, mtcrust: { noise: 1.4, track: 0.45, name: '締まり雪' }, mtrock: { noise: 1.15, track: 0.3, name: '凍った岩場' }, mtwater: { noise: 0.85, track: 0, name: '渓流' }, seppi: { noise: 0.7, track: 0.9, name: '雪の張り出し' },
   // パタゴニア編：砂利は乾いて鳴り、草の株は足音を吸う
-  ptgrav: { noise: 1.15, track: 0.75, name: '乾いた砂利地' }, ptcoi: { noise: 0.75, track: 0.55, name: 'コイロン草地' }, ptcob: { noise: 1.35, track: 0.12, name: '礫河原' }, ptred: { noise: 1.05, track: 0.25, name: '赤錆色の岩棚' }, ptwat: { noise: 0.8, track: 0, name: '氷河水の沢' }
+  ptgrav: { noise: 1.15, track: 0.75, name: '乾いた砂利地' }, ptcoi: { noise: 0.75, track: 0.55, name: 'コイロン草地' }, ptcob: { noise: 1.35, track: 0.12, name: '礫河原' }, ptred: { noise: 1.05, track: 0.25, name: '赤錆色の岩棚' }, ptwat: { noise: 0.8, track: 0, name: '氷河水の沢' },
+  // モンゴル編：短い枯れ草はひづめの音を吸い、ガレ場はよく鳴る
+  mnst: { noise: 0.8, track: 0.6, name: '枯れ草の草原' }, mnsc: { noise: 1.3, track: 0.2, name: 'ガレ場' }, mnla: { noise: 0.9, track: 0.7, name: 'カラマツの落ち葉' }, mnyd: { noise: 0.7, track: 0.8, name: '踏み固めた土' }
 };
-const AREA_NAME = { satoyama: '里山・畑際', sawa: '沢・谷筋', ridge: '尾根・雑木林', deep: '深山・藪', pasture: '牧草地・農地際', conifer: '針葉樹林', wetland: '湿原・水辺', gorge: '凍った沢・渓谷', highland: '雪原・高地', sk_stream: '清流河原・林道', sk_mikan: 'ミカン段々畑', sk_wallow: '谷底のヌタ場', sk_ridge: 'スギ植林・尾根', mt_road: '最終除雪点・マタギ小屋', mt_beech: 'ブナの谷', mt_gorge: '凍った渓流', mt_ridge: '雪庇の尾根', pt_camp: 'ガウチョのキャンプ', pt_maze: 'カラファテの迷路', pt_steppe: 'コイロンの草原', pt_gorge: '氷河の河原と岩棚' };
+const AREA_NAME = { satoyama: '里山・畑際', sawa: '沢・谷筋', ridge: '尾根・雑木林', deep: '深山・藪', pasture: '牧草地・農地際', conifer: '針葉樹林', wetland: '湿原・水辺', gorge: '凍った沢・渓谷', highland: '雪原・高地', sk_stream: '清流河原・林道', sk_mikan: 'ミカン段々畑', sk_wallow: '谷底のヌタ場', sk_ridge: 'スギ植林・尾根', mt_road: '最終除雪点・マタギ小屋', mt_beech: 'ブナの谷', mt_gorge: '凍った渓流', mt_ridge: '雪庇の尾根', pt_camp: 'ガウチョのキャンプ', pt_maze: 'カラファテの迷路', pt_steppe: 'コイロンの草原', pt_gorge: '氷河の河原と岩棚', mn_camp: '冬営地', mn_steppe: 'ステップ草原', mn_larch: '白樺とカラマツの林', mn_ridge: '岩稜とマーモットの丘' };
 const NOHUT = { x: -9999, y: -9999, r: 0 };
 
 // ---- エリアごとの決まり（地形の形・木の種類・獣のねぐら・出入り口） ----
@@ -504,11 +506,55 @@ function defPtGorge() {
     noBush: (x, y) => POCKETS.some(p => Math.hypot(x - p.x, y - p.y) < p.r + 12 || (x < p.x && x > p.x - 45 && Math.abs(y - p.y) < 9)), treeMax: 40, treeDens: (t, x) => t === 'ptcob' || t === 'ptred' ? 0 : 0.03, treePick: q => q < 0.7 ? 'lenga_a' : 'lenga_b', bushMax: 230, bushP: t => t === 'ptcob' ? 0.02 : t === 'ptred' ? 0.04 : 0.26, rockMax: 90, rockYk: 1, rockP: (x, y) => Math.abs(x - streamX(y)) < 22 ? 0.3 : 0.04, rockR: () => 1.3, rockSpr: (R, x, y) => Math.abs(x - streamX(y)) < 26 ? 'grayrock' : R() < 0.6 ? 'redrock_a' : 'redrock_b', logMax: 14,
     HOMES: { reddeer: [[262, 470], [258, 300], [90, 300], [262, 110]], pboar: [[60, 470], [80, 140]], phare: [[250, 400]], quail: [[60, 330], [270, 560]], guanaco: [[70, 60]] }, EXITS: { bottom: { x: 230, to: 'pt_steppe' } } });
 }
-const DEFS = { pt_camp: defPtCamp, pt_maze: defPtMaze, pt_steppe: defPtSteppe, pt_gorge: defPtGorge,  mt_road: defMtRoad, mt_beech: defMtBeech, mt_gorge: defMtGorge, mt_ridge: defMtRidge, sk_stream: defSkStream, sk_mikan: defSkMikan, sk_wallow: defSkWallow, sk_ridge: defSkRidge, satoyama: defSatoyama, sawa: defSawa, ridge: defRidge, deep: defDeep, pasture: defPasture, conifer: defConifer, wetland: defWetland, gorge: defGorge, highland: defHighland };
+// ==== モンゴル編：冬営地 → ステップ草原（縦横2倍） → 白樺とカラマツの林 → 岩稜とマーモットの丘 ====
+const MNROCK = R => 'mrock_' + (R() < 0.52 ? 'a' : R() < 0.16 ? 'b' : 'c');
+const MNBASE = { mn: true, base: 'mnst', pathName: '馬の踏み跡', groveName: '背の高い草', bushSpr: () => 'mbush', bambooSpr: () => 'mgrass_a', grassSpr: R => R() < 0.4 ? 'mgrass_a' : 'mgrass_b', grassOn: 'any', logOn: ['mnla'], logSpr: R => R() < 0.7 ? 'mlog' : 'mstump', SIGNKINDS: [['argali', ['mdung', 'mbed']], ['wolf', ['mbones', 'mbones']]], WALLOWS: [], FIELDS: [], BAMBOO_GROVES: [], streamX: () => -9999, rockSpr: MNROCK, rockYk: 1, logMax: 0 };
+// 草原の岩の島：馬を隠し、伏せて待つための足場
+function outcrops(list, seed) { const r = rng(seed), rk = [], bs = []; for (const [x, y, n = 5] of list) { const a0 = r() * 6.28; for (let i = 0; i < n; i++) { const d = (i - (n - 1) / 2) * 4.2; rk.push({ x: x + Math.cos(a0) * d + (r() - 0.5) * 2.5, y: y + Math.sin(a0) * d + (r() - 0.5) * 2.5, r: 1.7 + r() * 1.3, spr: MNROCK(r), rot: r() * 6.28 }); } for (let i = 0; i < 3; i++) bs.push({ x: x + (r() - 0.5) * 20, y: y + (r() - 0.5) * 16, r: 1.1 + r() * 0.6, spr: 'mbush', rot: r() * 6.28 }); } return [rk, bs]; }
+function defMnCamp() {
+  const trail = [[200, 420], [196, 340], [206, 250], [198, 150], [200, 70], [200, 0]];
+  function terrain(x, y) { if (polyDist(x, y, trail) < 2) return 'path'; if (Math.hypot(x - 200, (y - 440) * 1.15) < 34 + 12 * fbm(x / 9, y / 9)) return 'mnyd'; return fbm(x / 40 + 4, y / 40) > 0.68 ? 'mnsc' : 'mnst'; }
+  const [rk, bs] = outcrops([[90, 200], [320, 260], [120, 80], [300, 110]], 9101);
+  return Object.assign({}, MNBASE, { id: 'mn_camp', seed: 9101, PATHS: [trail], HUT: { x: 186, y: 446, r: 13 }, START: { x: 202, y: 424 }, terrain, fixedRocks: rk, fixedBushes: bs, grassDens: 0.035,
+    MEADOWS: [[100, 300, 60], [310, 180, 60], [90, 120, 50], [320, 360, 50], [90, 520, 60], [310, 540, 60]],
+    PROPS: [{ k: 'mger', x: 184, y: 446, w: 13, h: 13, solid: true }, { k: 'mger2', x: 152, y: 452, w: 10, h: 10, solid: true }, { k: 'mger2', x: 170, y: 474, w: 9.6, h: 9.6, solid: true }, { k: 'mpen', x: 244, y: 456, w: 20, h: 17 }, { k: 'mcart', x: 214, y: 470, w: 6, h: 6.6, solid: true }, { k: 'mhitch', x: 211, y: 440, w: 7, h: 4 }, { k: 'mfire', x: 199, y: 456, w: 4, h: 3.6 }, { k: 'mrack', x: 199, y: 471, w: 4.6, h: 5.6 }, { k: 'mperch', x: 197, y: 441, w: 2.4, h: 3 }],
+    treeMax: 0, treeDens: () => 0, treePick: () => 'mbirch_a', bushMax: 40, bushP: () => 0.04, rockMax: 16, rockP: () => 0.04, rockR: () => 1,
+    BUR: [[120, 250], [300, 300], [270, 140]], HOMES: { marmot: [[120, 250], [300, 300], [270, 140]] }, EXITS: { top: { x: 200, to: 'mn_steppe' } } });
+}
+function defMnSteppe() {
+  const cx = y => 400 + 70 * Math.sin(y / 190 + 0.4) + 24 * Math.sin(y / 71), trail = [[400, 1200], [402, 1160]]; for (let y = 1120; y >= 60; y -= 40) trail.push([cx(y), y]); trail.push([400, 0]);
+  function terrain(x, y) { if (polyDist(x, y, trail) < 2) return 'path'; return fbm(x / 70 + 1, y / 70 + 7) > 0.72 ? 'mnsc' : 'mnst'; }
+  const isl = [[230, 1050], [560, 1010, 6], [330, 900], [650, 860], [140, 820, 6], [470, 760], [270, 680, 6], [600, 640], [110, 560], [420, 520, 7], [680, 460], [240, 400], [520, 340, 6], [130, 260], [360, 190], [660, 220, 6], [560, 90], [220, 90]], [rk, bs] = outcrops(isl, 9202), M = [], r = rng(92);
+  for (let i = 0; i < 46; i++) M.push([40 + r() * 720, 40 + r() * 1100, 22 + r() * 34]);
+  const BUR = [[300, 1090], [500, 940], [180, 930], [610, 760], [360, 800], [210, 600], [540, 560], [330, 430], [640, 340], [440, 260], [180, 180], [580, 170]];
+  return Object.assign({}, MNBASE, { id: 'mn_steppe', size: { w: 800, h: 1200 }, seed: 9202, PATHS: [trail], HUT: NOHUT, terrain, fixedRocks: rk.filter(o => polyDist(o.x, o.y, trail) > 7), fixedBushes: bs.filter(o => polyDist(o.x, o.y, trail) > 5), grassDens: 0.03, MEADOWS: M, PROPS: [{ k: 'movoo', x: cx(610) + 11, y: 610, w: 7.4, h: 8, solid: true }], SPOTS: [{ k: 'ovoo', x: cx(610) + 11, y: 617, name: 'オボー' }],
+    treeMax: 0, treeDens: () => 0, treePick: () => 'mbirch_a', bushMax: 90, bushP: () => 0.05, rockMax: 40, rockP: () => 0.05, rockR: () => 1,
+    BUR, HOMES: { argali: [[180, 700], [620, 560], [300, 300], [600, 280]], wolf: [[640, 720]], mfox: [[250, 980], [560, 880], [160, 480], [480, 430], [620, 120]], mhare: [[440, 1060], [300, 760], [560, 700], [330, 560], [200, 330], [470, 150]], marmot: BUR }, EXITS: { bottom: { x: 400, to: 'mn_camp' }, top: { x: 400, to: 'mn_larch' } } });
+}
+function defMnLarch() {
+  const trail = [[200, 600], [204, 560], [232, 500], [220, 430], [176, 370], [168, 300], [206, 236], [246, 170], [232, 90], [200, 40], [200, 0]], GL = [[250, 540, 34], [120, 470, 36], [320, 400, 40], [90, 330, 30], [270, 270, 34], [130, 180, 38], [330, 130, 32], [205, 60, 30]];
+  const open = (x, y) => GL.some(([a, b, c]) => Math.hypot(x - a, y - b) < c * (0.8 + 0.4 * fbm(x / 12, y / 12)));
+  function terrain(x, y) { if (polyDist(x, y, trail) < 1.9) return 'path'; if (open(x, y) || y > 575) return 'mnst'; return fbm(x / 30 + 5, y / 30 + 2) > 0.7 ? 'mnsc' : 'mnla'; }
+  const [rk, bs] = outcrops([[300, 480], [70, 410], [330, 210], [150, 90]], 9303);
+  return Object.assign({}, MNBASE, { id: 'mn_larch', seed: 9303, PATHS: [trail], HUT: NOHUT, terrain, fixedRocks: rk, fixedBushes: bs, grassDens: 0.05, MEADOWS: GL.map(([a, b, c]) => [a, b, c * 0.8]), PROPS: [{ k: 'mger2', x: 262, y: 552, w: 9.6, h: 9.6, solid: true }, { k: 'mfire', x: 254, y: 560, w: 3.6, h: 3.2 }], SPOTS: [{ k: 'ger2', x: 254, y: 556, name: '林のふちのゲル' }],
+    treeMax: 430, treeDens: t => t === 'mnla' ? 0.62 : t === 'mnsc' ? 0.12 : 0.012, treePick: q => q < 0.52 ? 'mlarch_a' : q < 0.64 ? 'mlarch_b' : q < 0.9 ? 'mbirch_a' : 'mbirch_b', bushMax: 150, bushP: t => t === 'mnla' ? 0.14 : 0.03, rockMax: 40, rockP: () => 0.1, rockR: () => 1, logMax: 34,
+    BUR: [[250, 530], [130, 190]], HOMES: { wolf: [[90, 240]], mfox: [[300, 330], [130, 440]], mhare: [[260, 280], [120, 470], [320, 140], [330, 410]], argali: [[130, 180], [320, 400]], marmot: [[250, 530], [130, 190]] }, EXITS: { bottom: { x: 200, to: 'mn_steppe' }, top: { x: 200, to: 'mn_ridge' } } });
+}
+function defMnRidge() {
+  // 岩の尾根が東西に何本も走る。すき間を抜けて、次の尾根から向こうの斜面をのぞく
+  const trail = [[200, 600], [206, 560], [250, 500], [240, 440], [170, 390], [150, 320], [210, 250], [262, 190], [240, 110], [205, 60]], RY = [512, 404, 296, 186, 96], rk = [], r = rng(9404);
+  RY.forEach((y0, i) => { for (let x = 14; x < 390; x += 3.7) { const y = y0 + 13 * Math.sin(x / 38 + i * 1.7) + 5 * Math.sin(x / 13 + i); if (Math.sin(x / 27 + i * 2.1) > 0.62 || polyDist(x, y, trail) < 9) continue; rk.push({ x, y: y + (r() - 0.5) * 2, r: 1.7 + r() * 1.4, spr: MNROCK(r), rot: r() * 6.28 }); if (r() < 0.35) rk.push({ x: x + 1, y: y - 4 - r() * 3, r: 1.2 + r(), spr: MNROCK(r), rot: r() * 6.28 }); } });
+  function terrain(x, y) { if (polyDist(x, y, trail) < 1.7) return 'path'; return fbm(x / 34 + 8, y / 26 + 3) > 0.5 ? 'mnst' : 'mnsc'; }
+  const BUR = [[230, 545], [120, 460], [300, 350], [90, 250], [280, 140]];
+  return Object.assign({}, MNBASE, { id: 'mn_ridge', seed: 9404, PATHS: [trail], HUT: NOHUT, terrain, fixedRocks: rk, grassDens: 0.03, MEADOWS: [[110, 455, 34], [300, 450, 34], [90, 345, 32], [300, 345, 34], [110, 240, 34], [310, 240, 30], [150, 140, 32]], PROPS: [],
+    treeMax: 16, treeDens: () => 0.01, treePick: () => 'mlarch_b', bushMax: 60, bushP: () => 0.06, rockMax: 60, rockP: () => 0.1, rockR: () => 1.1,
+    BUR, HOMES: { argali: [[110, 350], [300, 240], [130, 140], [300, 60]], wolf: [[60, 150]], mfox: [[320, 460]], mhare: [[90, 470], [320, 360]], marmot: BUR }, EXITS: { bottom: { x: 200, to: 'mn_larch' } } });
+}
+const DEFS = { mn_camp: defMnCamp, mn_steppe: defMnSteppe, mn_larch: defMnLarch, mn_ridge: defMnRidge,  pt_camp: defPtCamp, pt_maze: defPtMaze, pt_steppe: defPtSteppe, pt_gorge: defPtGorge,  mt_road: defMtRoad, mt_beech: defMtBeech, mt_gorge: defMtGorge, mt_ridge: defMtRidge, sk_stream: defSkStream, sk_mikan: defSkMikan, sk_wallow: defSkWallow, sk_ridge: defSkRidge, satoyama: defSatoyama, sawa: defSawa, ridge: defRidge, deep: defDeep, pasture: defPasture, conifer: defConifer, wetland: defWetland, gorge: defGorge, highland: defHighland };
 
 // ---- 地形と配置物を作る（里山は以前と同じ並びになるよう、乱数の使い方を変えていない） ----
 function makeWorld(id) {
-  const D = DEFS[id](), R = rng(D.seed), { terrain, PATHS, HUT, PROPS, WALLOWS, BAMBOO_GROVES, MEADOWS, streamX } = D;
+  const D = DEFS[id](), W = D.size || W0, R = rng(D.seed), { terrain, PATHS, HUT, PROPS, WALLOWS, BAMBOO_GROVES, MEADOWS, streamX } = D;
   const trees = [], bushes = [], bamboo = [], rocks = [], grass = [], logs = [], SIGNS = [];
   function free(x, y, pad) {
     const t = terrain(x, y); if (t === 'water' || t === 'path' || t === 'field' || t === 'mud' || t === 'owater' || t === 'ice' || t === 'clearw' || t === 'nuta' || t === 'mtwater' || t === 'seppi' || t === 'ptwat') return false;
@@ -517,7 +563,7 @@ function makeWorld(id) {
     for (const p of PATHS) if (polyDist(x, y, p) < pad) return false;
     return true;
   }
-  for (let i = 0; i < 9000 && trees.length < D.treeMax; i++) {
+  for (let i = 0; i < (D.mn ? 14000 : 9000) && trees.length < D.treeMax; i++) {
     const x = R() * W.w, y = R() * W.h, t = terrain(x, y);
     if (!free(x, y, 2.4) || t === 'meadow' || t === 'gravel' || t === 'kawara') continue;
     const dens = D.treeDens(t, x, y);
@@ -593,7 +639,7 @@ function makeWorld(id) {
     const mx = (ax + bx) / 2, my = (ay + by) / 2, L = Math.hypot(bx - ax, by - ay);
     occNear(mx, my, L / 2 + 3, _tmp);
     for (const o of _tmp) {
-      if (o.low && !low) continue;
+      if (o.low && (!low || low === 'ride')) continue; if (low === 'ride' && o.k === 'bush') continue; // 馬上からは藪ごしに見える
       if (o.k === 'tree') continue; // 細い幹1本では視線は切れない
       if (Math.hypot(ax - o.x, ay - o.y) < o.r || Math.hypot(bx - o.x, by - o.y) < o.r) continue;
       if (segDist(o.x, o.y, ax, ay, bx, by) < o.r) return false;
@@ -619,7 +665,7 @@ function makeWorld(id) {
   // 斜面：標高の傾き。gx,gy は登る向き、g は急さ（0〜0.6くらい）
   const elev = D.elev || null;
   function slopeAt(x, y) { if (!elev) return { gx: 0, gy: 0, g: 0 }; const e = 3, gx = (elev(x + e, y) - elev(x - e, y)) / (2 * e), gy = (elev(x, y + e) - elev(x, y - e)) / (2 * e); return { gx, gy, g: Math.hypot(gx, gy) }; }
-  return { id, name: AREA_NAME[id], sk: !!D.sk, mt: !!D.mt, pt: !!D.pt, POCKETS: D.POCKETS || [], thornAt, cutThorn, AV: D.AV || [], avAt: (x, y, p) => avAt(D.AV || [], x, y, p), SEPPI: D.SEPPI || [], FORD: D.FORD || [], ridgeX: D.ridgeX, elev, slopeAt, streamW: D.streamW || null, SPOTS: D.SPOTS || [], truckMinY: D.truckMinY || 0, wallowSpr: D.wallowSpr, hk: !!D.hk, BASE: D.base || 'leaf', groveName: D.groveName || '竹藪', pathName: D.pathName || '山道', START: D.START || { x: 200, y: 572 }, PROPS, logs, SIGNS, HOMES, W, terrain, TERR, trees, bushes, bamboo, rocks, grass, occ, occNear, losClear, solidAt, inBamboo, inBush, streamX, PATHS, FIELDS: D.FIELDS, MEADOWS, HUT, WALLOWS, BAMBOO_GROVES, EXITS: EX, fbm, rng };
+  return { id, name: AREA_NAME[id], sk: !!D.sk, mt: !!D.mt, pt: !!D.pt, mn: !!D.mn, BUR: D.BUR || [], POCKETS: D.POCKETS || [], thornAt, cutThorn, AV: D.AV || [], avAt: (x, y, p) => avAt(D.AV || [], x, y, p), SEPPI: D.SEPPI || [], FORD: D.FORD || [], ridgeX: D.ridgeX, elev, slopeAt, streamW: D.streamW || null, SPOTS: D.SPOTS || [], truckMinY: D.truckMinY || 0, wallowSpr: D.wallowSpr, hk: !!D.hk, BASE: D.base || 'leaf', groveName: D.groveName || '竹藪', pathName: D.pathName || '山道', START: D.START || { x: 200, y: 572 }, PROPS, logs, SIGNS, HOMES, W, terrain, TERR, trees, bushes, bamboo, rocks, grass, occ, occNear, losClear, solidAt, inBamboo, inBush, streamX, PATHS, FIELDS: D.FIELDS, MEADOWS, HUT, WALLOWS, BAMBOO_GROVES, EXITS: EX, fbm, rng };
 }
 const cache = {};
 window.makeWorld = id => cache[id] || (cache[id] = makeWorld(id));

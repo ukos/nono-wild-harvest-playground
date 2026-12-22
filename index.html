@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>猟 ― WILD HARVEST</title>
-<meta name="claude:search" content="縦長スマホ向け狩猟ゲーム。本州編（里山・沢・尾根・深山）と北海道編（雪の牧草地・針葉樹林・湿原・凍った沢・雪原高地、体温と吹雪、横風の狙撃）と四国編（清流・ミカン段々畑・ヌタ場・スギ尾根、雨と霧、罠の見回り、猟犬、背負子）とマタギ編（豪雪のブナ谷・凍った渓流・雪庇の尾根、熊犬、ラッセル、雪崩、雪洞）とパタゴニア編（トゲ灌木の迷路・風の草原・氷河の河原、突風、マチェーテ、荷馬）の各エリア（400m×600m）を真上から見て猟師が歩き、木や竹藪で遮られた先は影になって見えない。見えない獣は音の波紋で気配だけ分かり、匂いは風下へ粒になって流れる。双眼鏡、伏せ、足跡読み、構えて撃つ。ステルス、ハンティングRPG。">
+<meta name="claude:search" content="縦長スマホ向け狩猟ゲーム。本州編（里山・沢・尾根・深山）と北海道編（雪の牧草地・針葉樹林・湿原・凍った沢・雪原高地、体温と吹雪、横風の狙撃）と四国編（清流・ミカン段々畑・ヌタ場・スギ尾根、雨と霧、罠の見回り、猟犬、背負子）とマタギ編（豪雪のブナ谷・凍った渓流・雪庇の尾根、熊犬、ラッセル、雪崩、雪洞）とパタゴニア編（トゲ灌木の迷路・風の草原・氷河の河原、突風、マチェーテ、荷馬）とモンゴル編（大草原・カラマツ林・岩稜、騎射、イヌワシ、オオカミの群れ）の各エリア（400m×600m）を真上から見て猟師が歩き、木や竹藪で遮られた先は影になって見えない。見えない獣は音の波紋で気配だけ分かり、匂いは風下へ粒になって流れる。双眼鏡、伏せ、足跡読み、構えて撃つ。ステルス、ハンティングRPG。">
 <style>
   html,body{margin:0;height:100%;background:#0d110b;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:#f4ecd8}
   canvas{display:block;width:100vw;height:100vh;height:100dvh}
@@ -85,13 +85,13 @@
 <div class="ov on" id="title"><div class="in tin"><img src="assets/logo.jpg" alt="猟 WILD HARVEST" class="logo">
   <div id="loading"><div id="loadTrack"><div id="loadBar"></div></div><div id="loadTxt">絵を読み込んでいます…</div></div>
   <div class="col" id="tBtns" style="display:none"><button class="btn on" id="tCont">つづきから</button><button class="btn" id="tNew">はじめから</button><button class="btn" id="tHelp">遊び方</button></div>
-  <p class="fine">本州編・北海道編・四国編・マタギ編・パタゴニア編</p></div></div>
+  <p class="fine">本州編・北海道編・四国編・マタギ編・パタゴニア編・モンゴル編</p></div></div>
 <div class="ov" id="base"><div class="in bin"><img id="baseImg" alt="" class="bimg"><h2 id="baseH"></h2><p id="baseStat" class="fine"></p>
   <div id="tabs"><button data-t="cook">料理</button><button data-t="shop">補充</button><button data-t="dry">干す</button><button data-t="log">日誌</button><button data-t="dex">図鑑</button><button data-t="sleep">寝る</button></div>
   <div id="baseBody"></div></div></div>
 <div class="ov" id="help"><div class="in">
   <h1>遊び方</h1>
-  <div class="sub">本州編と四国編は11月15日、北海道編は12月1日、マタギ編は12月20日、パタゴニア編は4月3日から。記録は編ごとに別</div>
+  <div class="sub">本州編と四国編は11月15日、北海道編は12月1日、マタギ編は12月20日、パタゴニア編は4月3日、モンゴル編は10月1日から。記録は編ごとに別</div>
   <ul>
     <li>左下の<b>スティック</b>を倒した方へ歩く。地面を<b>タップ</b>してもその場所へ歩く。足跡・血痕・ヌタ場・掘り起こし跡・食痕はタップで調べる。</li>
     <li>見えるのは<b>猟師の目に入る範囲だけ</b>。木・藪・竹・岩の向こうは影になる。</li>
@@ -155,6 +155,18 @@
     <li><b>岩棚</b>：河原の東の赤い岩棚は、西だけが開いた袋小路。西から鹿を追うと、行き止まりで立ち止まる。</li>
     <li><b>荷馬</b>：獲物は3人前ずつ背負って道まで運び、パンペーロに積む。積んだ肉は夕方キャンプに届く。銃声が近いとおびえて走る。</li>
     <li><b>夜の仕事は2つまで</b>：刃を研ぐ、チャップスを繕う、銃の手入れ、馬の世話から選ぶ。</li>
+  </ul>
+  <h2>モンゴル編</h2>
+  <ul>
+    <li><b>冬営地 → ステップ草原 → 白樺とカラマツの林 → 岩稜とマーモットの丘</b>の4エリア。草原は縦横2倍（800m×1,200m）。冬営地では猟をしない。</li>
+    <li><b>馬（ボルド）</b>：スティックの方へ、慣性をつけて曲がる。下の「速足／駆け足」で替える。<b>駆け足はオオカミより速いが、25秒ほどで脚が尽きる。</b><b>馬上からは藪ごしに見える</b>。おびえが強いと棒立ちになり、振り落とされることがある。</li>
+    <li><b>馬上は弓</b>：左右の扇の中だけ射てる。走りながら、もう片方の指で獣を長押しする。駆け足では<b>四つ脚が宙に浮いた瞬間</b>に輪が縮む。音がほとんどしない。</li>
+    <li><b>降りると長銃</b>：130mまで正確。伏せるとさらに安定する。銃声でオオカミは散るが、近くのボルドもおびえる。</li>
+    <li><b>サルヒ（イヌワシ）</b>：「放つ」で舞い上がり、<b>真下の様子が見える</b>。地面をタップするとそこへ、獣をタップすると襲いかかる。キツネとウサギは押さえ、オオカミは足止めし、アルガリはこちらへ追い立てる。<b>腕にいる間は弓を引けない。</b>疲れたら呼び戻す。駆け足のままでは腕に降りられない。</li>
+    <li><b>オオカミの群れ</b>：遠吠えのあと、先頭が正面に立ち、仲間が横と後ろへ回る。降りた時、馬が疲れた時、肉を積んだ時に寄ってくる。<b>駆け抜ける、先頭を撃つ、銃声やサルヒで散らす</b>のどれかで崩す。</li>
+    <li><b>マーモット</b>は撃たない見張り役。口笛が聞こえたら、近くにオオカミがいる。11月から冬眠して、いなくなる。</li>
+    <li><b>アルガリ</b>：許可証は冬に1枚、雄を1頭だけ。双眼鏡で角の長さを見比べて選ぶ。手負いにしても許可証は使われる。</li>
+    <li>林のふちのゲルに泊めてもらえる。オボーに石を積むとボルドが落ち着く。夜の仕事は2つまで。サルヒとの信頼が育つと、<b>春に大事な選択</b>が待っている。</li>
   </ul>
   <div class="row"><button class="btn on" id="bStart" style="min-width:160px">閉じる</button></div>
 </div></div>
