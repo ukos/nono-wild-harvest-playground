@@ -367,7 +367,7 @@ function defSkWallow() {
     return 'fern';
   }
   return Object.assign({}, SKBASE, {
-    id: 'sk_wallow', seed: 6303, streamX, streamW: () => 1.8, PATHS, FIELDS: [], MEADOWS, grassOn: 'fern', HUT: NOHUT, PROPS: [], WALLOWS, wallowSpr: 'nutaba', BAMBOO_GROVES: [[330, 480, 13], [50, 420, 12], [320, 180, 13], [40, 110, 11]], terrain,
+    id: 'sk_wallow', seed: 6303, streamX, streamW: () => 1.8, PATHS, FIELDS: [], MEADOWS, grassOn: 'fern', HUT: { x: 312, y: 556, r: 14 }, START: { x: 302, y: 572 }, PROPS: [{ k: 'hut', x: 314, y: 553, w: 8.4, h: 7, solid: true }, { k: 'firewood', x: 322, y: 556, w: 4, h: 2.7, solid: true }, { k: 'rack', x: 312, y: 560, w: 6, h: 1.8, solid: false }], WALLOWS, wallowSpr: 'nutaba', BAMBOO_GROVES: [[330, 480, 13], [50, 420, 12], [320, 180, 13], [40, 110, 11]], terrain,
     elev: (x, y) => { const d = Math.abs(x - streamX(y)); return (600 - y) * 0.05 + Math.max(0, d - 14) * 0.42 + 8 * fbm(x / 45, y / 45); },
     treeMax: 1700, treeDens: (t, x, y) => t === 'skcedar' ? 0.8 : t === 'nuta' ? 0 : 0.42 + 0.3 * fbm(x / 40, y / 40), treePick: (q, t) => t === 'skcedar' ? 'cedar_' + 'abc'[Math.floor(q * 3)] : q < 0.45 ? 'tree_oak' : q < 0.7 ? 'tree_maple' : q < 0.88 ? 'beech' : 'tree_bare',
     bushMax: 620, bushP: t => t === 'nuta' ? 0 : 0.55,

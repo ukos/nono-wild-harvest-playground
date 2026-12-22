@@ -234,7 +234,7 @@ function drawMap() {
   // 今見えている範囲
   g.fillStyle = 'rgba(255,248,225,.18)'; g.beginPath(); for (let i = 0; i < S.rayN; i += 4) { const a = i / S.rayN * TAU, rr = S.rays[i]; const x = S.h.x + Math.cos(a) * rr, y = S.h.y + Math.sin(a) * rr; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); g.fill();
   // 小屋と猟師
-  g.fillStyle = '#e8b34a'; g.font = `600 ${13 / k}px sans-serif`; g.textAlign = 'center'; if (S.area === homeArea()) g.fillText('小屋', HUT.x, HUT.y - 10);
+  g.fillStyle = '#e8b34a'; g.font = `600 ${13 / k}px sans-serif`; g.textAlign = 'center'; if (S.area === homeArea() || atLodge()) g.fillText(atLodge() ? '猟師小屋' : '小屋', HUT.x, HUT.y - 10);
   for (const [e, y, dy] of exitList()) { g.fillStyle = '#9fd3e8'; g.textAlign = e.x > W.w - 90 ? 'right' : e.x < 90 ? 'left' : 'center'; g.fillText((dy < 0 ? '▲ ' : '▼ ') + window.AREA_NAME[e.to], e.x, dy > 0 ? y + 16 / k : y - 6 / k); }
   const h = S.h; g.save(); g.translate(h.x, h.y); g.rotate(h.face); if (skLost()) g.globalAlpha = 0;
   g.fillStyle = '#e8742a'; g.strokeStyle = '#fff'; g.lineWidth = 2 / k; g.beginPath(); g.moveTo(11 / k, 0); g.lineTo(-7 / k, -7 / k); g.lineTo(-3 / k, 0); g.lineTo(-7 / k, 7 / k); g.closePath(); g.fill(); g.stroke(); g.restore();
@@ -349,7 +349,7 @@ function changeArea(to) {
     if (ex.bottom && ex.bottom.to === from) { h.x = ex.bottom.x; h.y = W.h - 5; h.face = -Math.PI / 2; }
     else if (ex.top && ex.top.to === from) { h.x = ex.top.x; h.y = 5; h.face = Math.PI / 2; }
     for (let k = 0; k < 40 && solidAt(h.x, h.y); k++) { h.x += (rnd() - 0.5) * 3; h.y += h.y < 20 ? 0.6 : -0.6; }
-    S.ripples = []; S.scent = []; S.rings = []; S.rays = null; S.changing = false; if (isSK()) skEnterArea(); snapCam();
+    S.ripples = []; S.scent = []; S.rings = []; S.rays = null; S.changing = false; if (isSK()) { skEnterArea(); lodgeHang(); } snapCam();
     toast(`<b>${WD.name}</b>に入った`, 2.4); logEv(`${WD.name}に入った`);
   }, 40);
 }
@@ -358,14 +358,15 @@ function startDay() {
     t: 0, min: 6 * 60, gait: 'walk', prone: false, bino: false, over: false, shots: 0, walked: 0, started: true,
     h: { x: 200, y: 572, face: -Math.PI / 2, temp: 36.8, wet: 0, tx: null, ty: null, hp: G.hp, stepT: 0, carry: null, onArrive: null, read: 0, trapT: 0, anim: 0 },
     wind: { dir: 0.15, str: 1 }, animals: [], prints: [], blood: [], feathers: [], ripples: [], scent: [], rings: [], taps: [], aim: null, flash: 0, rays: null, rayN: 0,
-    dress: null, guts: [], truck: null, area: homeArea(), cache: {}, bag: {}, bounty: 0, tea: G.cart === 'hk' ? 3 : 0,
+    dress: null, guts: [], truck: null, area: startArea(), cache: {}, bag: isSK() && G.bagKeep || {}, bounty: 0, tea: G.cart === 'hk' ? 3 : 0,
     cam: { x: 0, y: 0, z: 9 }
   };
-  if (WD.id !== homeArea()) setWorld(homeArea());
+  if (WD.id !== startArea()) setWorld(startArea());
+  G.bagKeep = null;
   S.h.x = WD.START.x; S.h.y = WD.START.y;
   if (isHK()) { S.min = 6 * 60 - 10; newWeather(); }
   if (isSK()) skNewDay();
-  spawnAnimals(homeArea()); S.min += 40;
+  spawnAnimals(startArea()); S.min += 40; if (isSK()) { lodgeHang(); omenCard(); }
   S.ripples.length = 0;
   $('bGait').textContent = '歩く'; $('bGait').classList.remove('on'); setProne(false); setBino(false);
   $('card').classList.remove('on'); if (stick) stickEnd();
@@ -574,6 +575,7 @@ function pickUp(a) {
     const n = sp.flock ? 2 + Math.floor(rnd() * 3) : 1, nm = sp.flock ? sp.name.replace('の群れ', '') : sp.name;
     S.bag[a.sp] = (S.bag[a.sp] || 0) + n; toast(`${nm}${n > 1 ? n + '羽' : ''}を回収した。腰に下げた`, 2.4); return;
   }
+  if (a.hid != null) { carryUp(a, true); return; }
   const mins = dressMin(a), old = Math.round(a.age || 0);
   card(isHK() ? 'assets/hk/card_dress_hk.jpg' : isSK() ? '' : 'assets/card_dress.jpg', `${a.name}を回収する`,
     `${a.trapQ ? `<b>${a.trapQ}</b><br>` : ''}その場で放血と内臓出しをすると、運ぶのが楽になり、肉も傷まない。ただし時計が<b>${mins}分</b>進み、音と血の匂いでまわりの獣が気づく。<br>そのまま運べばすぐ動けるが、重く、時間がたつほど肉が傷む。${old > 5 ? `（仕留めてから${old}分たっている）` : ''}`,
@@ -693,7 +695,7 @@ function startDress(a) {
 }
 function carryUp(a, dressed, mins) {
   whSnd('drop', { vol: 0.7 });
-  S.h.carry = a; S.sled = null; S.animals.splice(S.animals.indexOf(a), 1);
+  if (isSK()) lodgeTake(a); S.h.carry = a; S.sled = null; S.animals.splice(S.animals.indexOf(a), 1);
   if (!dressed && BIG[a.sp]) logEv(`${a.name}を処理せずに運んだ（現場処理をしなかった）`);
   S.drag = false; const how = isHK() ? 'ソリに載せて引く' : isSK() ? '背負子に縛って背負った' : SP[a.sp].boar ? '背負った' : '引きずって運ぶ';
   if (isHK() && !G.sledTip) { G.sledTip = true; setTimeout(() => card('assets/hk/card_sled.jpg', 'ソリで引いて帰る', `${a.name}をソリに縛りつけた。雪の上はよく滑るが、林の中や岩場では重い。<br>牧草地の農道まで出れば軽トラを呼べる。`, [['引いていく', closeCard]]), 50); }
@@ -703,6 +705,7 @@ function carryUp(a, dressed, mins) {
 // 鮮度：処理しない大物は60分を超えると減り始め、120分で半量（気温が高い条件では1.5倍で進む）
 function warmNow() { if (isHK()) return false; const hr = S.min / 60; return (hr >= 10 && hr < 15) || G.date[1] === 11; }
 function freshK(a) {
+  if (a.hungK != null) return a.hungK;
   if (a.overdue) return 0.6; // 見回りが遅れた罠の獲物は肉が傷んでいる
   if (a.dressed || !BIG[a.sp]) return 1;
   const t = a.age || 0;
@@ -762,6 +765,8 @@ function ripple(x, y, r, kind, sp) {
   else if (kind === 'monkey') whAt('monkey_alarm', x, y, hx, hy, 240);
   else if (kind === 'caw') whAt('caw', x, y, hx, hy, 260);
   else if (kind === 'yelp') whAt('yelp', x, y, hx, hy, 220);
+  else if (kind === 'clang') whAt('clang', x, y, hx, hy, 190);
+  else if (kind === 'wire') whAt('wire', x, y, hx, hy, 130);
   else if (kind === 'dogbark') whAt('bark', x, y, hx, hy, 320);
   else if (kind === 'quack') { whAt('flush', x, y, hx, hy, 200, { vol: 0.6 }); whAt('quack', x, y, hx, hy, 220); }
   else if (kind === 'whoop') { whAt('flush', x, y, hx, hy, 200, { vol: 0.5 }); whAt('whoop', x, y, hx, hy, 300); }
@@ -773,7 +778,7 @@ function ripple(x, y, r, kind, sp) {
   else if (kind === 'rustle') { whAt('rustle', x, y, hx, hy, 40); if (SP[sp].boar) whAt('boar_grunt', x, y, hx, hy, 60); }
 }
 // 音の種類ごとに、猟師に届く距離（吹雪の風は音を消す）
-function hearOf(k) { const base = k === 'dogbark' ? 320 : k === 'bark' || k === 'kyon' || k === 'monkey' || k === 'caw' || k === 'yelp' || k === 'quack' ? 240 : k === 'whoop' ? 300 : k === 'flee' || k === 'charge' ? 150 : k === 'flush' ? 200 : k === 'step' ? 55 : 40; return base * wxHearK(); }
+function hearOf(k) { const base = k === 'dogbark' ? 320 : k === 'clang' ? 190 : k === 'wire' ? 130 : k === 'bark' || k === 'kyon' || k === 'monkey' || k === 'caw' || k === 'yelp' || k === 'quack' ? 240 : k === 'whoop' ? 300 : k === 'flee' || k === 'charge' ? 150 : k === 'flush' ? 200 : k === 'step' ? 55 : 40; return base * wxHearK(); }
 function hunterNoise(R, kind) {
   S.rings.push({ x: S.h.x, y: S.h.y, R, t: 0, k: kind });
   for (const a of S.animals) {
@@ -802,7 +807,7 @@ function dropPrint(a, pre) {
 function think(a, dt, pre) {
   const s = SP[a.sp], h = S.h;
   if (a.st === 'down') return;
-  if (a.st === 'trapped') { a.anim += dt; a.rustleT -= dt; if (a.rustleT <= 0) { a.rustleT = 2 + rnd() * 3; if (!pre) ripple(a.x, a.y, SP[a.sp].boar ? 9 : 6, 'rustle', a.sp); } if (!pre && Math.hypot(h.x - a.x, h.y - a.y) < 14) a.face = Math.atan2(h.y - a.y, h.x - a.x); return; }
+  if (a.st === 'trapped') { a.anim += dt; a.rustleT -= dt; if (a.rustleT <= 0 && isSK() && a.trap) { if (!pre) trapNoise(a); else a.rustleT = 3; } else if (a.rustleT <= 0) { a.rustleT = 2 + rnd() * 3; if (!pre) ripple(a.x, a.y, SP[a.sp].boar ? 9 : 6, 'rustle', a.sp); } if (!pre && Math.hypot(h.x - a.x, h.y - a.y) < 14) a.face = Math.atan2(h.y - a.y, h.x - a.x); return; }
   a.chargeCD = Math.max(0, a.chargeCD - dt); a.anim += dt;
   if (a.bayed) { if (S.dog && S.dog.tgt === a && S.dog.st === 'bay') { a.tx = null; a.st = 'feed'; a.face = Math.atan2(S.dog.y - a.y, S.dog.x - a.x); return; } a.bayed = false; }
   if (a.fly) { const f = a.fly; f.t += dt; const k = Math.min(1, f.t / f.dur); a.x = f.x0 + (f.x1 - f.x0) * k; a.y = f.y0 + (f.y1 - f.y0) * k; if (k >= 1) { a.fly = null; a.st = 'feed'; a.alert = 1; a.home = [a.x, a.y]; } return; }
@@ -1006,8 +1011,8 @@ function update(dt) {
   if (hr >= DUSK()[2] && S.duskT === 1) { S.duskT = 2; toast('<b>暗くなった</b>。山の夜は体力を奪う。小屋へ急げ', 3.4); logEv('日没後も山にいた'); }
   if (!G.stipend && Math.hypot(h.x - HUT.x, h.y - HUT.y) > 30) { G.stipend = true; G.money += 6000; toast('活動費 6,000円が支給された', 2.4); logEv('活動費 6,000円を受け取った'); }
   const atHut = Math.hypot(h.x - HUT.x, h.y - HUT.y) < HUT.r + 7;
-  $('bHut').classList.toggle('show', atHut && !h.carry);
-  if (h.carry && atHut) { enterBase(); return; }
+  $('bHut').classList.toggle('show', atHut && (!h.carry || atLodge())); if (atHut) $('bHut').textContent = atLodge() ? '猟師小屋に泊まる' : '小屋に入る';
+  if (h.carry && atHut && !atLodge()) { enterBase(); return; }
   { const ex = WD.EXITS; if (ex.top && h.y < 2 && Math.abs(h.x - ex.top.x) < 14) { changeArea(ex.top.to); return; } if (ex.bottom && h.y > W.h - 2 && Math.abs(h.x - ex.bottom.x) < 14) { changeArea(ex.bottom.to); return; } }
   if (h.hp <= 0 && !S.over) { S.over = true; logEv('山で動けなくなった'); card('', '動けなくなった', `${S.min / 60 >= DUSK()[2] ? '夜の山で力尽きた。' : '体力が尽きた。'}<br>最後に小屋へ帰った時点からやり直す。`, [['つづきから', continueGame], ['タイトルへ', toTitle]]); }
   S.scentT = (S.scentT || 0) - dt;
@@ -1205,7 +1210,7 @@ function draw() {
   for (const r of S.ripples) {
     if (isVisible(r.x, r.y) && r.k !== 'flush' && r.k !== 'quack' && r.k !== 'whoop') continue;
     const hear = hearOf(r.k), d = Math.hypot(r.x - S.h.x, r.y - S.h.y); if (d > hear) continue;
-    const k = r.t / 1.6, loud = 1 - d / hear, col = r.k === 'dogbark' ? '255,150,80' : r.k === 'bark' || r.k === 'flush' || r.k === 'quack' || r.k === 'whoop' ? '255,214,140' : '244,236,216';
+    const k = r.t / 1.6, loud = 1 - d / hear, col = r.k === 'dogbark' ? '255,150,80' : r.k === 'clang' || r.k === 'wire' ? '150,215,235' : r.k === 'bark' || r.k === 'flush' || r.k === 'quack' || r.k === 'whoop' ? '255,214,140' : '244,236,216';
     c.strokeStyle = `rgba(${col},${(0.25 + 0.6 * loud) * (1 - k)})`; c.lineWidth = 1.8 / z;
     c.beginPath(); c.arc(r.x, r.y, 0.6 + r.r * k, 0, TAU); c.stroke();
     if (r.k === 'bark' || r.k === 'flee' || r.k === 'dogbark') { c.beginPath(); c.arc(r.x, r.y, 0.6 + r.r * k * 0.6, 0, TAU); c.stroke(); }
@@ -1218,7 +1223,7 @@ function draw() {
   if (S.aim && S.aim.a) drawAim(c, z);
   if (S.sketch) { const a = S.sketch.a, k = Math.min(1, S.sketch.t / 3), r = SP[a.sp].len * SZ * 0.7 + 0.6; c.strokeStyle = 'rgba(255,245,220,.35)'; c.lineWidth = 3 / z; c.beginPath(); c.arc(a.x, a.y, r, 0, TAU); c.stroke(); c.strokeStyle = '#e8b34a'; c.beginPath(); c.arc(a.x, a.y, r, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.stroke(); }
   if (S.lastShot) { c.fillStyle = `rgba(255,230,120,${S.lastShot.t})`; c.beginPath(); c.arc(S.lastShot.x, S.lastShot.y, 0.15, 0, TAU); c.fill(); }
-  c.fillStyle = S.h.carry ? '#e8b34a' : 'rgba(244,236,216,.9)'; c.font = `600 ${14 / z}px sans-serif`; c.textAlign = 'center'; if (S.area === homeArea()) c.fillText(S.h.carry ? '小屋へ' : '小屋', HUT.x, HUT.y - 6.5);
+  c.fillStyle = S.h.carry ? '#e8b34a' : 'rgba(244,236,216,.9)'; c.font = `600 ${14 / z}px sans-serif`; c.textAlign = 'center'; if (S.area === homeArea()) c.fillText(S.h.carry ? '小屋へ' : '小屋', HUT.x, HUT.y - 6.5); else if (atLodge()) c.fillText('猟師小屋', HUT.x, HUT.y - 7);
   // 隣のエリアへの出入り口
   for (const [e, y, dy] of exitList()) { c.textAlign = 'center'; c.fillStyle = 'rgba(159,211,232,.95)'; c.fillText((dy < 0 ? '▲ ' : '▼ ') + window.AREA_NAME[e.to] + 'へ', e.x, dy > 0 ? y + 20 / z : y - 10 / z); c.strokeStyle = 'rgba(159,211,232,.6)'; c.lineWidth = 2 / z; c.setLineDash([5 / z, 5 / z]); c.beginPath(); c.moveTo(e.x - 14, y); c.lineTo(e.x + 14, y); c.stroke(); c.setLineDash([]); }
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -1244,7 +1249,7 @@ function drawEdges(c, z) {
     if (lab) { c.fillStyle = col; c.font = `600 ${11 / z}px sans-serif`; c.textAlign = 'center'; c.fillText(lab, ex - Math.cos(ang) * 17 / z, ey - Math.sin(ang) * 17 / z + 4 / z); }
   };
   for (const a of S.animals) if (!a.fly && a.st !== 'down' && isVisible(a.x, a.y)) put(a.x, a.y, '#f4ecd8', Math.round(Math.hypot(a.x - h.x, a.y - h.y)) + 'm');
-  for (const r of S.ripples) { if (r.t > 0.9 || isVisible(r.x, r.y)) continue; const hear = hearOf(r.k); if (Math.hypot(r.x - h.x, r.y - h.y) > hear) continue; put(r.x, r.y, r.k === 'dogbark' ? 'rgba(255,150,80,.95)' : r.k === 'bark' || r.k === 'flush' ? 'rgba(255,214,140,.9)' : 'rgba(244,236,216,.6)', null); }
+  for (const r of S.ripples) { if (r.t > 0.9 || isVisible(r.x, r.y)) continue; const hear = hearOf(r.k); if (Math.hypot(r.x - h.x, r.y - h.y) > hear) continue; put(r.x, r.y, r.k === 'dogbark' ? 'rgba(255,150,80,.95)' : r.k === 'clang' || r.k === 'wire' ? 'rgba(150,215,235,.95)' : r.k === 'bark' || r.k === 'flush' ? 'rgba(255,214,140,.9)' : 'rgba(244,236,216,.6)', null); }
 }
 function drawFog(ox, oy, z) {
   // FOG.mode: dark=暗く塗る / fade=遮る物のすぐ後ろだけ暗く、先へ行くほど消える / desat=色を抜いて霞ませる / mist=白い靄
@@ -1479,18 +1484,18 @@ function release(a) {
 // ---- 小屋 ----
 function enterBase() {
   if (!S || S.over) return; S.over = true; whSnd('door', { vol: 0.7 }); closeMap(); if (stick) stickEnd(); $('bHut').classList.remove('show');
-  const h = S.h, msg = [];
+  const h = S.h, msg = [], lodge = atLodge(); if (lodge) lodgeIn(msg);
   if (h.carry) {
-    const a = h.carry, k = MEATK[a.sp], fk = freshK(a), full = PORTION[a.sp], n = Math.max(1, Math.round(full * fk));
+    const a = h.carry, k = MEATK[a.sp], fk = freshK(a), full = PORTION[a.sp], n = Math.max(1, Math.round(full * fk) - (a.cut || 0));
     G.meat[k] += n;
-    msg.push(`${a.name}を解体し、${meatNames()[k]}${n}人前を取った${fk < 1 ? a.overdue ? `（罠の見回りが遅れ、肉が傷んで${full - n}人前ぶん減った）` : `（内臓を出さずに${Math.round(a.age)}分。肉が傷んで${full - n}人前ぶん減った）` : a.dressed ? '（現場で処理したので満量）' : ''}`);
+    msg.push(`${a.name}を解体し、${meatNames()[k]}${n}人前を取った${fk < 1 ? a.overdue ? `（罠の見回りが遅れ、肉が傷んで${full - n}人前ぶん減った）` : `（内臓を出さずに${Math.round(a.age)}分。肉が傷んで${full - n}人前ぶん減った）` : a.cut ? '（猟師小屋で食べた分を引いた残り）' : a.dressed ? '（現場で処理したので満量）' : ''}`);
     logEv(`${a.name}を${S.byTruck ? '軽トラで' : ''}持ち帰った${fk < 1 ? `。肉が傷んで${n}人前に減った` : ''}`); if (isSK()) S.took = { date: dStr(G), name: a.name, kg: a.kg || 0, how: a.byTrap ? TRL[a.byTrap].n : '銃', carry: S.byTruck ? '軽トラ' : S.drag ? '引きずって' : '背負子', late: !!a.overdue, bonus: !!a.bonus, big: !!BIG[a.sp], mk: k }; h.carry = null;
   }
   if (S.bounty) { G.money += S.bounty; msg.push(`アライグマの駆除報奨金 ${yen(S.bounty)}を受け取った`); logEv(`駆除報奨金 ${yen(S.bounty)}を受け取った`); S.bounty = 0; }
   for (const sp in S.bag || {}) { const n = S.bag[sp]; if (!n) continue; G.meat[MEATK[sp]] += n * PORTION[sp]; msg.push(`${SP[sp].name.replace('の群れ', '')}${n}羽を処理した`); logEv(`${SP[sp].name.replace('の群れ', '')}${n}羽を持ち帰った`); }
   for (const t of G.traps) { if (t.caught) continue; const ar = t.area || 'satoyama', tw = window.makeWorld(ar), pr = ar === S.area ? S.prints : (S.cache[ar] ? S.cache[ar].prints : []); const ev = { n: 0, sp: {} }; for (const p of pr) if (SP[p.sp].cls !== 'bird' && Math.hypot(p.x - t.x, p.y - t.y) < 5) { ev.n++; ev.sp[p.sp] = (ev.sp[p.sp] || 0) + 1; } ev.near = tw.WALLOWS.some(([x, y]) => Math.hypot(x - t.x, y - t.y) < 14) || tw.SIGNS.some(s2 => Math.hypot(s2.x - t.x, s2.y - t.y) < 12); t.ev = ev; }
-  G.hp = Math.max(1, Math.round(h.hp)); whWind(0); if (isSK()) { whRain(0); skHomecoming(msg); }
-  logEv(`${hhmm(S.min)}に小屋へ帰った。歩いた距離${Math.round(S.walked)}m・撃った弾${S.shots}発`);
+  G.hp = Math.max(1, Math.round(h.hp)); whWind(0); if (isSK()) { whRain(0); if (lodge) { if (S.dog) G.dogHp = Math.round(S.dog.hp); G.lv = S.lv; G.bigToday = false; } else skHomecoming(msg); }
+  logEv(`${hhmm(S.min)}に${lodge ? '谷の猟師小屋に着いた' : '小屋へ帰った'}。歩いた距離${Math.round(S.walked)}m・撃った弾${S.shots}発`);
   if (!G.log.length || G.log[0] !== G.today) G.log.unshift(G.today); G.log = G.log.slice(0, 60);
   G.atBase = true; save(); showBase(msg);
 }
@@ -1501,16 +1506,19 @@ function showBase(msg) {
   baseMsg = msg || []; $('base').classList.add('on'); baseTab(baseMsg.length ? 'cook' : baseT);
 }
 function baseTab(t) {
+  if (isSK() && G.lodge && (t === 'shop' || t === 'dry')) t = 'cook';
+  document.body.classList.toggle('lodge', !!(isSK() && G.lodge));
   baseT = t; for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === t);
   if (isHK()) $('baseImg').src = t === 'sleep' ? 'assets/hk/base-hk-dusk.jpg' : 'assets/hk/base-hk-in.jpg';
-  if (isSK()) $('baseImg').src = 'assets/sk/' + (t === 'sleep' ? 'base_rifle' : t === 'dry' ? 'base_eaves' : baseMsg.length && G.bigToday ? 'base_butcher' : t === 'cook' ? 'base_irori' : t === 'shop' ? 'card_road' : 'base_rifle') + '.jpg';
-  $('baseH').textContent = `小屋 ― ${dStr(G)}の夜`;
+  if (isSK()) $('baseImg').src = 'assets/sk/' + (G.lodge ? 'base_rifle' : t === 'sleep' ? 'base_rifle' : t === 'dry' ? 'base_eaves' : baseMsg.length && G.bigToday ? 'base_butcher' : t === 'cook' ? 'base_irori' : t === 'shop' ? 'card_road' : 'base_rifle') + '.jpg';
+  $('baseH').textContent = `${G.lodge ? '谷の猟師小屋' : '小屋'} ― ${dStr(G)}の夜`;
   $('baseStat').textContent = `${isHK() ? '北海道編・' : isSK() ? '四国編・' : ''}所持金 ${yen(G.money)}・体力 ${G.hp}・${inSeason() ? '猟期中' : '猟期外（駆除のみ）'}`;
   $('baseBody').innerHTML = RENDER[t](); $('baseBody').scrollTop = 0;
 }
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const RENDER = {
   cook() {
+    if (isSK() && G.lodge) return lodgeCook();
     let o = baseMsg.map(m => `<p class="note">${esc(m)}</p>`).join('');
     const MN = meatNames(); if (isHK()) o += '<p class="fine">薪ストーブに火を入れた。濡れた服が乾き、体の芯まで温まる。</p>';
     o += `<p class="meat">${Object.keys(MN).map(k => `${MN[k]} ${G.meat[k] || 0}`).join('・')}</p>`;
@@ -1596,7 +1604,7 @@ function sleep() {
   }
   for (const p of [...G.pop]) if (p.wounded) { p.wdays++; p.fer++; p.learned = true; if (p.wdays >= 4) { G.pop.splice(G.pop.indexOf(p), 1); logEv(`${p.mark}${p.name}は、もう山で見かけなくなった`); } }
   repop(0.35);
-  G.hp = Math.min(G.frost ? 70 : 100, G.hp + 40 + (G.meal ? G.meal.hp : 0)); G.buff = G.meal ? G.meal.buff : null; G.meal = null; G.frost = false;
+  G.hp = Math.min(G.frost ? 70 : 100, G.hp + (isSK() && G.lodge ? 28 : 40) + (G.meal ? G.meal.hp : 0)); G.buff = G.meal ? G.meal.buff : null; G.meal = null; G.frost = false;
   addDays(G, 1); G.day++; G.stipend = false; G.atBase = false; newToday();
   let snowMsg = '';
   if (isHK()) { G.wxPlan = G.wxNext || makeWxPlan(G.date); G.wxNext = null; G.gunReady = !!G.gunCare; G.gunCare = false; snowMsg = `天気予報：${forecastText(G.wxPlan)}。${G.gunReady ? '' : '<br>銃が結露したままだ。照準が曇る。'}`; }
@@ -1648,7 +1656,7 @@ function newFor(cart) {
 }
 $('tNew').onclick = () => card('', 'どの山へ', '<b>本州編</b>：里山から深山へ。猪・鹿・熊、秋から冬の山。<br><b>北海道編</b>：雪の牧草地から高地へ。エゾシカ・ヒグマ、体温と吹雪との勝負。<br><b>四国編</b>：雨と霧の急な里山へ。罠の見回りと猟犬、背負子で下ろす猪猟。', [['本州編', () => newFor('honshu')], ['北海道編', () => newFor('hk')], ['四国編', () => newFor('sk')]]);
 $('bTea').onclick = e => { e.stopPropagation(); drinkTea(); };
-$('bHut').onclick = () => { if (S && !S.over) card('', '小屋に入る', '今日の猟を終えて小屋に入る。夜は料理・補充・日誌の時間。ここでセーブされる。', [['入る', () => { closeCard(); enterBase(); }], ['まだ山にいる', closeCard]]); };
+$('bHut').onclick = () => { if (atLodge() && !S.over) { card('assets/sk/base_rifle.jpg', '谷の猟師小屋', `${S.h.carry ? `${S.h.carry.name}を軒下に吊るし、` : ''}今日はここに泊まる。セーブされ、明日の朝はここから出られる。<br>買い物・干し肉・肉の持ち帰りは、里の小屋に戻ってから。`, [['泊まる', () => { closeCard(); enterBase(); }], ['まだ歩く', closeCard]]); return; } if (S && !S.over) card('', '小屋に入る', '今日の猟を終えて小屋に入る。夜は料理・補充・日誌の時間。ここでセーブされる。', [['入る', () => { closeCard(); enterBase(); }], ['まだ山にいる', closeCard]]); };
 
 // ==================== 四国編：霧の里山と罠見回り ====================
 // 天気：clear晴れ / breeze乾いた風 / mist濃霧 / rain雨 / heavy大雨
@@ -1780,11 +1788,11 @@ function updateDog(dt) {
   if (D.st === 'heel' || D.st === 'hurt') {
     const d = Math.hypot(h.x - D.x, h.y - D.y), side = h.face + 2.3, gx = h.x + Math.cos(side) * 2.6, gy = h.y + Math.sin(side) * 2.6;
     if (d > 3.6 || (h.moving && Math.hypot(gx - D.x, gy - D.y) > 1)) { dogMove(gx, gy, Math.min(D.st === 'hurt' ? 3 : 7, 1 + d), dt); D.idle = 0; if (D.st === 'hurt') D.run = false; } else D.idle += dt;
-    // 鼻が利く：見えない獣の方角を教える。風上の獣ほど遠くから分かる
+    // 鼻が利く：見えない獣の方角を教える。かかった罠が先。風上の獣ほど遠くから分かる
     D.senseT -= dt; if (D.st === 'heel' && D.senseT <= 0) {
       D.senseT = 1.2; let best = null, bd = 1e9; const R = 48 * (S.sw.st === 'heavy' ? 0.5 : S.sw.st === 'rain' ? 0.75 : 1);
-      for (const a of S.animals) { if (a.fly || a.st === 'down' || SP[a.sp].cls === 'obs') continue; const dx = a.x - D.x, dy = a.y - D.y, L = Math.hypot(dx, dy) || 1, up = -(dx * Math.cos(S.wind.dir) + dy * Math.sin(S.wind.dir)) / L; if (L < R * (1 + 0.6 * up) && L < bd && !isVisible(a.x, a.y)) { bd = L; best = a; } }
-      D.hint = best ? { a: Math.atan2(best.y - D.y, best.x - D.x), big: SP[best.sp].boar } : null;
+      for (const a of S.animals) { if (a.fly || a.st === 'down' || a.st === 'trapped' || SP[a.sp].cls === 'obs') continue; const dx = a.x - D.x, dy = a.y - D.y, L = Math.hypot(dx, dy) || 1, up = -(dx * Math.cos(S.wind.dir) + dy * Math.sin(S.wind.dir)) / L; if (L < R * (1 + 0.6 * up) && L < bd && !isVisible(a.x, a.y)) { bd = L; best = a; } }
+      const th = dogTrapSense(D); if (th) { D.hint = th; best = null; } else D.hint = best ? { a: Math.atan2(best.y - D.y, best.x - D.x), big: SP[best.sp].boar } : null;
       if (best && !(S.t - (D.said || -99) < 25)) { D.said = S.t; toast(`ゴンが<b>${dirName(D.hint.a)}</b>へ鼻を上げた${D.hint.big ? '。背中の毛が逆立っている' : ''}`, 2); whSnd('sniff', { vol: 0.5 }); }
     }
     if (D.hint && !h.moving && D.idle > 0.4) D.face = D.hint.a; return;
@@ -1911,7 +1919,7 @@ function skNight() {
     if (pl && pl.type === 'heavy' ? rnd() < 0.3 : rainy && rnd() < 0.1) t.sign = false;
     trapTick(t, mor);
     if (!wasArmed) continue;
-    if (rnd() < 0.05 + t.wear * 0.05 + (rainy ? 0.05 : 0) - (t.care ? 0.04 : 0)) { trapGo(t, 'MISFIRE'); continue; }
+    if (rnd() < 0.05 + t.wear * 0.05 + (rainy ? 0.05 : 0) - (t.care ? 0.04 : 0)) { trapGo(t, 'MISFIRE'); t.fired = G.day + 1; continue; }
     const p = Math.min(0.75, 0.1 + Math.min(0.35, ev.n * 0.05) + (ev.near ? 0.16 : 0) + (t.care ? 0.12 : 0) + (t.type === 'box' ? 0.18 : 0) + (rainy ? 0.07 : 0) - t.wear * 0.04);
     if (rnd() >= p) continue;
     const busy = new Set(G.traps.filter(o => o.caught).map(o => o.caught.pid)), allow = t.type === 'snare' ? ['deer', 'boar', 'yboar', 'oboar', 'badger'] : ['yboar', 'boar', 'oboar', 'badger'];
@@ -1920,6 +1928,7 @@ function skNight() {
     const wt = q => (1 + (ev.sp[q.sp] || 0)) * (q.sp === 'oboar' ? 0.45 : 1) / (1 + Math.hypot(q.home[0] - t.x, q.home[1] - t.y) / 40); let r = rnd() * c.reduce((s, q) => s + wt(q), 0), pick = c[0]; for (const q of c) { r -= wt(q); if (r <= 0) { pick = q; break; } }
     trapGo(t, 'CATCH', { pid: pick.id, sp: pick.sp, look: pick.look, name: (pick.mark || '') + pick.name, at: (G.day + 1) * 24 - 4 + rnd() * 8.5 });
   }
+  lodgeNight();
   // 軒先の肉：晴れた日ほど早く乾く
   for (const b of G.drying || []) b.left -= rainy ? 0.3 : pl && pl.type === 'breeze' ? 1.5 : 1;
   const done = (G.drying || []).filter(b => b.left <= 0); if (done.length) { const n = done.reduce((s, b) => s + b.n, 0); G.jerky = (G.jerky || 0) + n; msg.push(`干し肉が${n}枚仕上がった。`); logEv(`干し肉が${n}枚仕上がった`); } G.drying = (G.drying || []).filter(b => b.left > 0);
@@ -1976,6 +1985,7 @@ function drawSKAir(c, z, ox, oy) {
 }
 // ---- 小屋：獲物・干し肉・日誌・寝る ----
 function skHomecoming(msg) {
+  G.lodge = false;
   const inp = S.took; G.bigToday = false; G.harv = G.harv || [];
   if (inp) { G.harv.unshift(inp); G.harv = G.harv.slice(0, 40); G.bigToday = inp.big; if (inp.bonus) { G.meat[inp.mk]++; msg.push('罠から早く運べたので、肉の状態がよく1人前多く取れた'); } }
   if (S.dog) G.dogHp = Math.round(S.dog.hp); G.lv = S.lv;
@@ -1995,6 +2005,8 @@ function skJournal() {
   if (jT === 'trap') {
     const ar = ['sk_stream', 'sk_mikan', 'sk_wallow', 'sk_ridge']; o += `<svg viewBox="0 0 232 92" class="pins">${ar.map((a, i) => `<g transform="translate(${2 + i * 58},2)"><rect width="52" height="72" rx="4" fill="#d9cba4" stroke="#8a7650"/><path d="${window.makeWorld(a).PATHS.map(p => 'M' + p.map(q => (q[0] * 0.13).toFixed(1) + ' ' + (q[1] * 0.12).toFixed(1)).join('L')).join('')}" fill="none" stroke="#a88f5e" stroke-width="1.2"/>${G.traps.filter(t => t.area === a).map(t => `<circle cx="${(t.x * 0.13).toFixed(1)}" cy="${(t.y * 0.12).toFixed(1)}" r="3" fill="${pinOf(t)[0]}" stroke="#3a3226" stroke-width=".7"/>`).join('')}<text x="26" y="84" text-anchor="middle" font-size="7.5" fill="#3a3226">${['河原', '段々畑', 'ヌタ場', '尾根'][i]}</text></g>`).join('')}</svg>`;
     const L = G.traps.filter(t => !jF || pinOf(t)[1] !== '見回り済み').sort((a, b) => a.seen - b.seen);
+    if (G.omen && G.omen.d === dStr(G)) o += `<p class="tl"><b>今朝の気配</b><br><small>${G.omen.a.length ? G.omen.a.map(esc).join('<br>') : '何も聞こえなかった'}</small></p>`;
+    if ((G.hung || []).length) o += `<p class="tl"><b>猟師小屋に吊るした獲物</b><br><small>${G.hung.map(x => `${esc(x.name)} ${x.kg}kg`).join('、')}</small></p>`;
     o += `<button class="mini" data-a="jf" data-k="x">${jF ? 'すべて見せる' : '見回りが要る罠だけ'}</button>`;
     if (!L.length) o += `<p>${G.traps.length ? '見回りが要る罠はない。' : '仕掛けた罠はない。'}</p>`;
     for (const t of L) { const [c, n] = pinOf(t); o += `<p class="tl"><i style="background:${c}"></i><b>${TRL[t.type].n}</b>　${window.AREA_NAME[t.area]}・${esc(t.at || '')}<br><small>${n}（${Math.max(0, Math.round(absH() - t.seen))}時間前は${TRAP_NAME[t.seenSt] || '仕掛け中'}）${t.type === 'snare' ? '・ワイヤー ' + wearN(t.wear) : ''}</small></p>`; }
@@ -2010,10 +2022,11 @@ function skSleepTab(gunRow, next) {
     <p>ゴン（傷の治り ${G.dogHp}%）</p><div class="row"><button class="btn ${G.withDog ? 'on' : ''}" data-a="dog" data-k="1" ${G.dogHp < 45 ? 'disabled' : ''}>連れて行く</button><button class="btn ${G.withDog ? '' : 'on'}" data-a="dog" data-k="">休ませる</button></div><p class="fine">休ませると傷の治りが早い。</p>
     ${gunRow}<p class="fine">山に仕掛けた罠：くくり罠${G.traps.filter(t => t.type === 'snare').length}/12・箱罠${G.traps.filter(t => t.type === 'box').length}/3</p>
     <p>効果音</p><div class="row"><button class="btn ${WHS.on ? 'on' : ''}" data-a="snd" data-k="on">あり</button><button class="btn ${WHS.on ? '' : 'on'}" data-a="snd" data-k="off">なし</button></div>
-    <button class="btn on wide" data-a="sleep">寝る（翌朝へ）</button><button class="btn wide" data-a="rest" ${G.traps.length ? 'disabled' : ''}>次の節目まで休む（→${next}）</button><p class="fine">${G.traps.length ? '罠を全部回収すると、休むを選べる。' : '休んでいる間は活動費は出ない。山の獣は増える。'}</p><button class="btn wide" data-a="title">タイトルへ</button>`;
+    <button class="btn on wide" data-a="sleep">寝る（翌朝へ）</button>${G.lodge ? '<p class="fine">山の小屋は冷えるので、体力の戻りは里より少ない。</p>' : `<button class="btn wide" data-a="rest" ${G.traps.length ? 'disabled' : ''}>次の節目まで休む（→${next}）</button>`}<p class="fine">${G.lodge ? '' : G.traps.length ? '罠を全部回収すると、休むを選べる。' : '休んでいる間は活動費は出ない。山の獣は増える。'}</p><button class="btn wide" data-a="title">タイトルへ</button>`;
 }
 function skBaseClick(a, k) {
   if (a === 'hang') { G.meat[k] -= 2; (G.drying || (G.drying = [])).push({ k, n: DRYN, left: 2, date: dStr(G) }); logEv(`${meatNames()[k]}を軒先に吊るした`); whSnd('knife', { vol: 0.6 }); save(); baseTab('dry'); }
+  if (a === 'lcook') { const x = G.hung.find(q => q.hid === +k), d = DISH_SK[MEATK[x.sp]].slice(-1)[0]; x.cut = (x.cut || 0) + 1; whSnd('pot', { vol: 0.7 }); G.meal = { name: d[1], buff: d[2], hp: d[3] }; logEv(`夕食は${d[1]}`); baseMsg = []; save(); baseTab('cook'); }
   if (a === 'dog') { G.withDog = !!k; save(); baseTab('sleep'); }
   if (a === 'jt') { jT = k; whSnd('page', { vol: 0.5 }); baseTab('log'); }
   if (a === 'jf') { jF = !jF; baseTab('log'); }
@@ -2034,6 +2047,63 @@ function skIntro() { card('assets/sk/card_road.jpg', '霧の里山へ', '先輩�
 // 赤土や枯れシダの上でも見失わないよう、足元を淡く照らす
 function skGlow(c, x, y, R, col, a) { const g = c.createRadialGradient(x, y, R * 0.25, x, y, R); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.beginPath(); c.arc(x, y, R, 0, TAU); c.fill(); }
 
+// ==== 谷の猟師小屋（泊まりがけの見回り） ====
+const LODGE = 'sk_wallow', atLodge = () => isSK() && S && S.area === LODGE;
+const startArea = () => isSK() && G.lodge ? LODGE : homeArea();
+const KEEP = ['sp', 'look', 'name', 'kg', 'byTrap', 'bonus', 'overdue', 'dressed', 'cut', 'hungK', 'hid', 'hday'];
+// 獲物は軒下に吊るしておき、翌日以降に背負って下りる（肉になるのは里の小屋に持ち帰ってから）
+function lodgeIn(msg) {
+  G.lodge = true; const h = S.h, c = h.carry; G.hung = G.hung || [];
+  if (c) { if (c.hid == null) { c.hungK = freshK(c); c.dressed = true; c.hid = G.nid++; c.hday = G.day; } const o = {}; for (const f of KEEP) if (c[f] !== undefined) o[f] = c[f]; G.hung.push(o); h.carry = null; msg.push(`${o.name}を軒下に吊るした。背負って下りるまで、ここに置いておける`); logEv(`${o.name}を猟師小屋に吊るした`); }
+  G.bagKeep = S.bag; S.bag = {};
+}
+function lodgeHang() {
+  if (S.area !== LODGE) return; (G.hung || []).forEach((o, i) => { if (S.animals.some(a => a.hid === o.hid)) return; const a = newAnimal(o.sp, o.look, HUT.x - 8 - (i % 3) * 5, HUT.y + 9 + Math.floor(i / 3) * 5, [HUT.x, HUT.y]); Object.assign(a, o, { st: 'down', age: 0, face: 0, seenC: 1 }); S.animals.push(a); });
+}
+function lodgeTake(a) { if (a.hid == null) return; const i = (G.hung || []).findIndex(o => o.hid === a.hid); if (i >= 0) G.hung.splice(i, 1); a.hid = null; }
+// 吊るして3日目からは少しずつ傷む
+function lodgeNight() { for (const o of G.hung || []) if (G.day - o.hday >= 2) o.hungK = Math.max(0.4, o.hungK - 0.12); }
+const hungLeft = o => Math.max(1, Math.round(PORTION[o.sp] * o.hungK)) - (o.cut || 0);
+function lodgeCook() {
+  let o = baseMsg.map(m => `<p class="note">${esc(m)}</p>`).join('') + '<p class="fine">囲炉裏がひとつだけの、猟師仲間の古い小屋。買い物や干し肉の仕込みはできない。</p>';
+  if (G.meal) return o + `<p class="note">今夜は${esc(G.meal.name)}を食べた。明日は「${buffOf(G.meal.buff)[0]}」（${buffOf(G.meal.buff)[1]}）</p>`;
+  const L = (G.hung || []).filter(x => DISH_SK[MEATK[x.sp]] && hungLeft(x) > 1);
+  for (const x of L) { const [img, nm, bf, hp] = DISH_SK[MEATK[x.sp]].slice(-1)[0]; o += `<div class="dish"><img src="assets/${img}.jpg" alt=""><div><b>${nm}</b><span>吊るした${esc(x.name)}から1人前・体力+${hp}<br>明日「${buffOf(bf)[0]}」${buffOf(bf)[1]}</span><button class="btn on" data-a="lcook" data-k="${x.hid}">作る</button></div></div>`; }
+  return o + (L.length ? '' : '<p class="fine">火にかける肉がない。握り飯と干し肉で済ませる。</p>');
+}
+// ==== 気配：かかった罠を、音とゴンの鼻で知る ====
+const SKAR = ['sk_stream', 'sk_mikan', 'sk_wallow', 'sk_ridge'];
+// 朝、寝床から聞こえたもの。隣の山ほど確かで、遠いほど・雨の日ほど分からない。嘘は混ぜない
+function omens() {
+  const me = SKAR.indexOf(S.area), rainy = S.sw.st === 'rain' || S.sw.st === 'heavy', out = []; G.omen = { d: dStr(G), a: [] };
+  const far = ['すぐ近く', '隣の山', 'ずっと遠く', '山の果て'];
+  for (const t of G.traps) {
+    const d = Math.abs(SKAR.indexOf(t.area) - me), up = SKAR.indexOf(t.area) > me ? '奥' : 'ふもと', where = d === 0 ? 'すぐ近く' : `${up}の方、${far[d]}`, p = [1, 0.85, 0.5, 0.25][d] * (rainy ? 0.6 : 1);
+    if (t.caught && rnd() < p) {
+      const weak = t.st === 'CAUGHT_OVERDUE', snd = t.type === 'box' ? '鉄の扉を叩く音' : 'ワイヤーがきしむ音', dog = S.dog && S.dog.st !== 'hurt' && rnd() < 0.8 ? (SP[t.caught.sp].boar ? 'ゴンの背中の毛が逆立った。' : 'ゴンが尻尾を振って鼻を鳴らした。') : '';
+      out.push([d, `<b>${where}</b>から、${weak ? '弱々しく' : d >= 2 ? 'かすかに' : ''}${snd}がした。${dog}`]); G.omen.a.push(`${where}で${snd}${weak ? '（弱い）' : ''}`);
+    } else if (t.st === 'SPRUNG_EMPTY' && t.fired === G.day && rnd() < p * 0.7) { out.push([d, `夜中に<b>${where}</b>で、罠の跳ねる音がした。そのあとは静かだった。`]); G.omen.a.push(`${where}で罠の跳ねる音`); }
+  }
+  // 同じ聞こえ方はまとめる
+  const m = new Map(); for (const [d, s] of out.sort((a, b) => a[0] - b[0])) m.set(s, (m.get(s) || 0) + 1);
+  return [...m].slice(0, 4).map(([s, n]) => n > 1 ? s.replace('がした。', `が${n}か所からした。`) : s);
+}
+function omenCard() {
+  const L = omens(); if (!L.length) return; for (const x of G.omen.a) logEv(`朝の気配：${x}`); const S0 = S;
+  setTimeout(() => { if (S !== S0 || S.over || $('card').classList.contains('on')) return; whSnd('sniff', { vol: 0.5 }); card('', '朝の気配', L.join('<br><br>') + '<br><br><span class="fine">日誌の「罠」の章にも書いておいた。</span>', [['どこから回るか決めて出る', closeCard]]); }, 900);
+}
+// 山の中：かかった獣が暴れる音。遅れた獣は弱く、間があく
+function trapNoise(a) {
+  const t = a.trap, late = t.st === 'CAUGHT_OVERDUE'; a.rustleT = (late ? 9 : 4.5) + rnd() * 4; ripple(a.x, a.y, late ? 9 : 16, t.type === 'box' ? 'clang' : 'wire', a.sp);
+}
+// ゴンは、かかった罠を遠くから嗅ぎつける
+function dogTrapSense(D) {
+  let best = null, bd = 170 * (S.sw.st === 'heavy' ? 0.5 : S.sw.st === 'rain' ? 0.7 : 1); for (const a of S.animals) if (a.st === 'trapped') { const d = Math.hypot(a.x - D.x, a.y - D.y); if (d < bd && d > 10) { bd = d; best = a; } }
+  if (!best) return null; const h = { a: Math.atan2(best.y - D.y, best.x - D.x), big: SP[best.sp].boar, trap: true };
+  if (!(S.t - (D.saidT || -99) < 40)) { D.saidT = S.t; whSnd('bark', { vol: 0.4, times: 1 }); toast(`ゴンが<b>${dirName(h.a)}</b>へ短く吠えた。罠に何かかかっている`, 2.6); }
+  return h;
+}
+
 // ---------- 開始とループ ----------
 let last = performance.now(), isReady = false;
 function ready() {
@@ -2050,6 +2120,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize();
-window.__WH = { TRAP_FSM, trapGo, trapTick, trapMigrate, release, newGameSK, loadSK, skNight, makeSkPlan, dogCmd, skSwapCarry, skCheckTrap, skPlaceTrap, skSetTrap, absH, setSky, skHazard, checkTrap, stopKill, skSpot, skIntro, get dog() { return S && S.dog; }, newGameHK, enterCart, loadHK, updWeather, wxLvAt, crossWind, driftOf, drinkTea, get hk() { return isHK(); }, baseTab, changeArea, setWorld, spawnAnimals, get WD() { return WD; }, snowNight, drawHunter, hunterPose, road: () => ROAD, callTruck, freshK, startDress, carryUp, pickUp, buildRoad, roadCellNear, FOG, resize, kill: a => kill(a), wound: a => wound(a), get S() { return S; }, get G() { return G; }, newGame, sleep, enterBase, startDay, save, loadSave, update, draw, fire, tap, castRays, isVisible, toWorld, SP, downAt, upAt, get ready() { return isReady; } };
+window.__WH = { omens, lodgeHang, TRAP_FSM, trapGo, trapTick, trapMigrate, release, newGameSK, loadSK, skNight, makeSkPlan, dogCmd, skSwapCarry, skCheckTrap, skPlaceTrap, skSetTrap, absH, setSky, skHazard, checkTrap, stopKill, skSpot, skIntro, get dog() { return S && S.dog; }, newGameHK, enterCart, loadHK, updWeather, wxLvAt, crossWind, driftOf, drinkTea, get hk() { return isHK(); }, baseTab, changeArea, setWorld, spawnAnimals, get WD() { return WD; }, snowNight, drawHunter, hunterPose, road: () => ROAD, callTruck, freshK, startDress, carryUp, pickUp, buildRoad, roadCellNear, FOG, resize, kill: a => kill(a), wound: a => wound(a), get S() { return S; }, get G() { return G; }, newGame, sleep, enterBase, startDay, save, loadSave, update, draw, fire, tap, castRays, isVisible, toWorld, SP, downAt, upAt, get ready() { return isReady; } };
 requestAnimationFrame(frame);
 })();

@@ -176,3 +176,7 @@ function whRain(k) {
   }
   WHRAIN.g.gain.setTargetAtTime(0.11 * k, ac.currentTime, 1.2);
 }
+
+/* ---- 罠の音：箱罠の鉄の扉（clang）と、くくり罠のワイヤー（wire） ---- */
+SFX_SYNTH.clang = (ac,out,t,o)=>{ [0,0.19,0.5].forEach((d,i)=>{ for(const [hz,v] of [[410,.5],[1130,.3],[1870,.18]]){ const s=ac.createOscillator(), g=ac.createGain(); s.type='triangle'; s.frequency.value=hz*(1-0.03*i); s.connect(g); g.connect(out); sfxEnv(g,t+d,0.004,0.3*v*(o.vol||1),0.02,0.42); s.start(t+d); s.stop(t+d+0.5); } sfxPuff(ac,out,t+d,0.07,900,1,0.22*(o.vol||1)); }); };
+SFX_SYNTH.wire = (ac,out,t,o)=>{ for(let k=0;k<3;k++){ const s=ac.createOscillator(), f=ac.createBiquadFilter(), g=ac.createGain(), a=t+k*0.24; s.type='sawtooth'; s.frequency.setValueAtTime(620,a); s.frequency.linearRampToValueAtTime(980,a+0.16); f.type='bandpass'; f.frequency.value=2100; f.Q.value=7; s.connect(f); f.connect(g); g.connect(out); sfxEnv(g,a,0.02,0.32*(o.vol||1),0.06,0.12); s.start(a); s.stop(a+0.24); } sfxPuff(ac,out,t+0.1,0.3,420,0.9,0.2*(o.vol||1)); };

@@ -61,7 +61,7 @@
   #stick.on{border-color:#d9a441}
   #bMap{position:fixed;right:22px;bottom:calc(env(safe-area-inset-bottom) + 100px);width:64px;height:64px;min-width:0;padding:0;border-radius:50%;font-size:14px}
   #bTrap,#bDog{position:fixed;right:22px;width:64px;height:64px;min-width:0;padding:0;border-radius:50%;font-size:13px;line-height:1.25;display:none}#bTrap{bottom:calc(env(safe-area-inset-bottom) + 174px)}#bDog{bottom:calc(env(safe-area-inset-bottom) + 248px)}body.sk #bTrap,body.sk #bDog{display:block}#bDog.on{background:#d96a34;border-color:#d96a34;color:#fff}body.menu #bTrap,body.menu #bDog{visibility:hidden}
-  #tabs [data-t=dry]{display:none}body.sk #tabs [data-t=dry]{display:block}
+  #tabs [data-t=dry]{display:none}body.sk #tabs [data-t=dry]{display:block}body.sk.lodge #tabs [data-t=dry],body.sk.lodge #tabs [data-t=shop]{display:none}
   .nb.sk{background:#efe6cf url(assets/sk/journal_page.jpg) center/100% 100%;padding:18px 22px;min-height:300px}.chap{display:flex;gap:6px;margin:0 0 -2px 14px}.chap button{appearance:none;border:0;background:#8a6a42;color:#f7ecd2;font:600 15px inherit;font-family:inherit;width:52px;height:40px;border-radius:12px 12px 0 0}.chap button.on{background:#efe6cf;color:#3a3226}
   .tl{margin:6px 0;font-size:13px;line-height:1.5}.tl i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}.pins{width:100%;display:block;margin:2px 0 6px}.jimg{width:100%;border-radius:6px;display:block;margin-bottom:8px}.mini{appearance:none;border:1.5px solid #8a7650;background:#fff6;color:#3a3226;border-radius:18px;height:36px;padding:0 14px;font:600 13px inherit;font-family:inherit}
   #mapOv{position:fixed;inset:0;z-index:50;display:none;background:#0d110bf2;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px)}
@@ -127,6 +127,8 @@
     <li><b>ゴン（四国犬）</b>：そばにいる時、見えない獣の方へ鼻を上げて教える。右下の「行け」で放すと、<b>猪は吠えて足止め</b>し、<b>鹿はこちらへ追い出す</b>。大物や手負いは犬がけがをしやすい。もう一度押すと呼び戻す。</li>
     <li><b>罠</b>：右下の「罠」で足元に仕掛ける（くくり罠12基・箱罠3基まで）。<b>くくり罠は24時間、箱罠は12時間</b>のうちに見回る。早いと肉の状態がよく、遅れると肉が傷み、さらに放っておくとくくり罠は逃げられ、箱罠は中で死んで肉がだめになる。空弾き・ワイヤーの傷み・倒れた札も見回って直す。</li>
     <li><b>運ぶ</b>：<b>背負子</b>は登れるが滑りやすく、<b>引きずる</b>と下りは速いが登りは進まない。右下のボタンで替える。</li>
+    <li><b>谷の猟師小屋</b>：谷底のヌタ場の入口にある。日没までに里へ戻れない時はここに泊まり、翌朝はここから奥の罠を回る。獲物は軒下に吊るしておき、あとで背負って下りる。買い物と干し肉は里の小屋だけ。</li>
+    <li><b>気配</b>：朝、かかった罠の音が聞こえることがある。鉄の扉を叩く音は箱罠、ワイヤーのきしむ音はくくり罠。近い山ほど確か。山の中では水色の輪が罠の音で、ゴンも方角へ短く吠える。</li>
     <li>段々畑の<b>集落の人</b>（14時まで）は大物の居場所を教えてくれる。尾根の奥には<b>石祠</b>がある。</li>
     <li>夜は肉を<b>干す</b>と干し肉になり、山で食べて体力を戻せる。日誌の「罠」の章で、見回りが要る罠が分かる。</li>
   </ul>
