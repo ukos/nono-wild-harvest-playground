@@ -57,7 +57,7 @@ function loadMT(done) {
   const list = [...MT_SPR.map(n => ['s', n, 'mt/' + n + '.webp']), ...['hare_stand', 'hare_walkA', 'hare_walkB', 'hare_run', 'hare_rest', 'hare_dead', 'tr_hare', 'blood_snow', 'rock_snowcap', 'rock_ice', 'log_snow', 'truck_hk_empty'].map(n => ['s', n, 'hk/' + n + '.webp']), ...['yamadori_ground', 'yamadori_flyA', 'yamadori_flyB', 'yamadori_dead'].map(n => ['s', n, 'sk/' + n + '.webp']), ...['mt_snow', 'mt_crust', 'mt_rocks', 'mt_water', 'mt_debris'].map(n => ['t', n, 'mt/t_' + n + '.jpg'])]; let k = 0;
   $('title').classList.add('on'); $('tBtns').style.display = 'none'; $('loading').style.display = ''; $('loadBar').style.width = '0%'; $('loadTxt').textContent = '雪山の絵を読み込んでいます…';
   const one = () => { k++; $('loadBar').style.width = (k / list.length * 100) + '%'; if (k === list.length) { mtLoaded = true; $('loading').style.display = 'none'; done(); } };
-  for (const [ty, n, u] of list) { const im = new Image(); im.onload = one; im.onerror = one; im.src = 'assets/' + u; (ty === 's' ? SPR : TEX)[n] = im; }
+  for (const [ty, n, u] of list) { const im = new Image(); im.onload = one; im.onerror = one; im.src = window.MTPACK && MTPACK[u] || 'assets/' + u; (ty === 's' ? SPR : TEX)[n] = im; }
 }
 let hkLoaded = false, skLoaded = false;
 function loadSK(done) {
